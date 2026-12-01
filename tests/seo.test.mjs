@@ -8,6 +8,7 @@ import {
   SITE_URL,
   breadcrumbJsonLd,
   docsCanonical,
+  faqJsonLd,
   organizationJsonLd,
   pageMetadata,
   robotsConfig,
@@ -58,6 +59,13 @@ describe('JSON-LD', () => {
     const out = toJsonLd({ name: '</script><script>alert(1)</script>' })
     assert.ok(!out.includes('<'))
     assert.deepEqual(JSON.parse(out), { name: '</script><script>alert(1)</script>' })
+  })
+
+  it('builds a FAQPage from questions and answers', () => {
+    const faq = faqJsonLd([{ question: 'What is Hybro?', answer: 'An engine.' }])
+    assert.equal(faq['@context'], 'https://schema.org')
+    assert.equal(faq['@type'], 'FAQPage')
+    assert.deepEqual(faq.mainEntity, [{ '@type': 'Question', name: 'What is Hybro?', acceptedAnswer: { '@type': 'Answer', text: 'An engine.' } }])
   })
 
   it('describes the organization with its logo and profiles', () => {

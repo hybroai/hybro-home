@@ -45,6 +45,20 @@ export function toJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, '\\u003c')
 }
 
+export type Faq = { question: string; answer: string }
+
+export function faqJsonLd(items: Faq[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: items.map(({ question, answer }) => ({
+      '@type': 'Question',
+      name: question,
+      acceptedAnswer: { '@type': 'Answer', text: answer },
+    })),
+  }
+}
+
 export function organizationJsonLd() {
   return {
     '@context': 'https://schema.org',

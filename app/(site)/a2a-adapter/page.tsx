@@ -4,9 +4,11 @@ import { type LogoName, FrameworkLogo, TextMark } from '../../../components/site
 import { AdapterInstall } from '../../../components/site/adapter-install'
 import { SiteFooter, SiteHeader } from '../../../components/site/chrome'
 import { HybroMark } from '../../../components/site/icons'
+import { FaqSection } from '../../../components/site/faq'
 import { JsonLd } from '../../../components/site/json-ld'
 import { ADAPTERS, type Streaming } from '../../../lib/adapters'
-import { SITE_URL, absoluteUrl, breadcrumbJsonLd, organizationJsonLd, pageMetadata } from '../../../lib/seo'
+import { ADAPTER_FACTS, ADAPTER_FAQ } from '../../../lib/faqs'
+import { SITE_URL, absoluteUrl, breadcrumbJsonLd, faqJsonLd, organizationJsonLd, pageMetadata } from '../../../lib/seo'
 
 const DESCRIPTION =
   'Open-source Python package that turns Claude Code, Codex, LangGraph, CrewAI, n8n or your own code into an A2A protocol server, with one CLI command or a few lines of Python.'
@@ -141,7 +143,7 @@ function CodeCard({ title, body, children }: { title: string; body: string; chil
 export default function A2AAdapterPage() {
   return (
     <div className="site" style={{ backgroundImage: 'radial-gradient(ellipse at 50% 0%, rgba(179,133,240,0.10), transparent 600px)' }}>
-      <JsonLd data={[organizationJsonLd(), SOFTWARE_JSON_LD, breadcrumbJsonLd([['Hybro', '/'], ['A2A Adapter', '/a2a-adapter']])]} />
+      <JsonLd data={[organizationJsonLd(), SOFTWARE_JSON_LD, breadcrumbJsonLd([['Hybro', '/'], ['A2A Adapter', '/a2a-adapter']]), faqJsonLd(ADAPTER_FAQ)]} />
       <SiteHeader current="a2a-adapter" />
 
       <main className="container">
@@ -163,6 +165,14 @@ export default function A2AAdapterPage() {
             <a href={ADAPTER_REPO} className="btn btn-primary">View on GitHub</a>
             <a href={PYPI_URL} className="btn btn-accent">PyPI</a>
           </div>
+          <dl className="facts mono" aria-label="Key facts">
+            {ADAPTER_FACTS.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         {/* How it fits */}
@@ -254,6 +264,10 @@ export default function A2AAdapterPage() {
             </ul>
           </div>
         </section>
+
+        <div className="section" style={{ padding: '88px 0' }}>
+          <FaqSection items={ADAPTER_FAQ} headingClassName="h2" />
+        </div>
 
         {/* Next step */}
         <section className="section" style={{ padding: '96px 0', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>

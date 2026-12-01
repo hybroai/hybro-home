@@ -6,8 +6,10 @@ import { AppPreview } from '../../components/site/home/app-preview'
 import { CommandCard, InstallPanel } from '../../components/site/home/copy-command'
 import { Features } from '../../components/site/home/features'
 import { UseCaseMarquee } from '../../components/site/home/use-cases'
+import { FaqSection } from '../../components/site/faq'
 import { JsonLd } from '../../components/site/json-ld'
-import { SITE_URL, absoluteUrl, organizationJsonLd, pageMetadata, websiteJsonLd } from '../../lib/seo'
+import { HOME_FAQ } from '../../lib/faqs'
+import { SITE_URL, absoluteUrl, faqJsonLd, organizationJsonLd, pageMetadata, websiteJsonLd } from '../../lib/seo'
 
 const DESCRIPTION =
   'Hybro is an open-source, self-hosted platform that connects A2A agents, runs multi-agent chats, and lets MCP clients reach your agents, with a person approving what matters.'
@@ -51,7 +53,7 @@ function Requirements({ items }: { items: [string, string][] }) {
 export default function HomePage() {
   return (
     <div className="site home" style={{ position: 'relative' }}>
-      <JsonLd data={[organizationJsonLd(), websiteJsonLd(), SOFTWARE_JSON_LD]} />
+      <JsonLd data={[organizationJsonLd(), websiteJsonLd(), SOFTWARE_JSON_LD, faqJsonLd(HOME_FAQ)]} />
       <div className="home-mist" aria-hidden="true" />
       <SiteHeader current="home" />
 
@@ -71,6 +73,7 @@ export default function HomePage() {
           <div style={{ width: '100%', maxWidth: 640 }}>
             <InstallPanel id="hero-install" />
           </div>
+          <p className="home-definition">{DESCRIPTION}</p>
         </section>
 
         <AppPreview />
@@ -138,6 +141,10 @@ export default function HomePage() {
           </p>
         </section>
         <UseCaseMarquee />
+
+        <div style={{ padding: '120px 0 0' }}>
+          <FaqSection items={HOME_FAQ} headingClassName="home-h2" />
+        </div>
 
         {/* Community */}
         <section style={{ position: 'relative', marginTop: 110, padding: '120px 0 110px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 22 }}>

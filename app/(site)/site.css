@@ -1481,3 +1481,58 @@ body:has(.site) {
     animation: none;
   }
 }
+
+/* FAQ on the landing pages */
+.site .faq-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 0 48px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.site .faq-item {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+}
+.site .faq-q {
+  margin-bottom: 8px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+.site .faq-a {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+/* Key facts under the A2A Adapter hero */
+.site .facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 28px;
+  margin: 32px 0 0;
+  font-size: 13px;
+}
+.site .facts div {
+  display: flex;
+  gap: 8px;
+}
+.site .facts dt {
+  color: var(--dim);
+}
+.site .facts dd {
+  margin: 0;
+  color: var(--text);
+}
+
+/* One-sentence definition under the home hero */
+.site .home-definition {
+  max-width: 600px;
+  margin-top: 28px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--dim);
+}
