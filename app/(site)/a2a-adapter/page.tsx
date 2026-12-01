@@ -4,33 +4,22 @@ import { type LogoName, FrameworkLogo, TextMark } from '../../../components/site
 import { AdapterInstall } from '../../../components/site/adapter-install'
 import { SiteFooter, SiteHeader } from '../../../components/site/chrome'
 import { HybroMark } from '../../../components/site/icons'
+import { JsonLd } from '../../../components/site/json-ld'
+import { ADAPTERS, type Streaming } from '../../../lib/adapters'
+import { SITE_URL, absoluteUrl, breadcrumbJsonLd, organizationJsonLd, pageMetadata } from '../../../lib/seo'
 
-export const metadata: Metadata = {
-  title: 'A2A Adapter',
-  description: 'Turn any agent into an A2A agent. Expose a coding agent with one command, or wrap your own framework in a few lines of Python.',
-}
+const DESCRIPTION =
+  'Open-source Python package that turns Claude Code, Codex, LangGraph, CrewAI, n8n or your own code into an A2A protocol server, with one CLI command or a few lines of Python.'
+
+export const metadata: Metadata = pageMetadata({
+  path: '/a2a-adapter',
+  title: 'A2A Adapter: Turn Any AI Agent into an A2A Server',
+  description: DESCRIPTION,
+  image: { url: '/og/a2a-adapter.png', alt: 'A2A Adapter: turn any AI agent into an A2A server' },
+})
 
 const ADAPTER_REPO = 'https://github.com/hybroai/a2a-adapter'
-
-type Streaming = 'yes' | 'no' | 'optional'
-type Adapter = { name: string; cls: string; streaming: Streaming } & ({ logo: LogoName } | { mark: string; markColor: string })
-
-const ADAPTERS: Adapter[] = [
-  { name: 'Claude Code', cls: 'ClaudeCodeAdapter', logo: 'claude', streaming: 'yes' },
-  { name: 'Codex', cls: 'CodexAdapter', logo: 'codex', streaming: 'no' },
-  { name: 'Antigravity CLI', cls: 'AntigravityAdapter', logo: 'antigravity', streaming: 'yes' },
-  { name: 'Pi', cls: 'PiAdapter', logo: 'pi', streaming: 'yes' },
-  { name: 'OpenClaw', cls: 'OpenClawAdapter', logo: 'openclaw', streaming: 'no' },
-  { name: 'DeepSeek Harness', cls: 'DeepSeekHarnessAdapter', logo: 'deepseek', streaming: 'yes' },
-  { name: 'Hermes Agent', cls: 'HermesAdapter', logo: 'hermes', streaming: 'yes' },
-  { name: 'n8n', cls: 'N8nAdapter', logo: 'n8n', streaming: 'no' },
-  { name: 'LangGraph', cls: 'LangGraphAdapter', logo: 'langgraph', streaming: 'yes' },
-  { name: 'LangChain', cls: 'LangChainAdapter', logo: 'langchain', streaming: 'yes' },
-  { name: 'CrewAI', cls: 'CrewAIAdapter', logo: 'crewai', streaming: 'no' },
-  { name: 'Ollama', cls: 'OllamaAdapter', logo: 'ollama', streaming: 'yes' },
-  { name: 'Python callable', cls: 'CallableAdapter', mark: 'fn', markColor: '#3DBFCF', streaming: 'optional' },
-  { name: 'Custom class', cls: 'BaseA2AAdapter', mark: '{ }', markColor: '#B385F0', streaming: 'optional' },
-]
+const PYPI_URL = 'https://pypi.org/project/a2a-adapter/'
 
 const STREAMING: Record<Streaming, { label: string; color: string }> = {
   yes: { label: 'Streaming', color: '#4ADE80' },
@@ -46,6 +35,24 @@ const HANDLES = [
   'A2A 1.0 and v0.3 compatibility handling',
   'Adapter cleanup when the server shuts down',
 ]
+
+const SOFTWARE_JSON_LD = {
+  '@context': 'https://schema.org',
+  // Open-source code rather than SoftwareApplication, whose rich result requires ratings we do not have.
+  '@type': 'SoftwareSourceCode',
+  name: 'A2A Adapter',
+  alternateName: 'a2a-adapter',
+  url: absoluteUrl('/a2a-adapter'),
+  description: DESCRIPTION,
+  codeRepository: ADAPTER_REPO,
+  programmingLanguage: 'Python',
+  runtimePlatform: 'Python 3.11 or newer',
+  license: 'https://www.apache.org/licenses/LICENSE-2.0',
+  isAccessibleForFree: true,
+  subjectOf: { '@type': 'WebPage', name: 'A2A Adapter documentation', url: absoluteUrl('/docs/a2a-adapter') },
+  sameAs: [PYPI_URL],
+  publisher: { '@id': `${SITE_URL}/#organization` },
+}
 
 // Agents shown passing through the adapter in the flow graphic.
 const FLOW_AGENTS: { name: string; logo: LogoName }[] = [
@@ -134,6 +141,7 @@ function CodeCard({ title, body, children }: { title: string; body: string; chil
 export default function A2AAdapterPage() {
   return (
     <div className="site" style={{ backgroundImage: 'radial-gradient(ellipse at 50% 0%, rgba(179,133,240,0.10), transparent 600px)' }}>
+      <JsonLd data={[organizationJsonLd(), SOFTWARE_JSON_LD, breadcrumbJsonLd([['Hybro', '/'], ['A2A Adapter', '/a2a-adapter']])]} />
       <SiteHeader current="a2a-adapter" />
 
       <main className="container">
@@ -153,7 +161,7 @@ export default function A2AAdapterPage() {
           <AdapterInstall />
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 14 }}>
             <a href={ADAPTER_REPO} className="btn btn-primary">View on GitHub</a>
-            <a href="https://pypi.org/project/a2a-adapter/" className="btn btn-accent">PyPI</a>
+            <a href={PYPI_URL} className="btn btn-accent">PyPI</a>
           </div>
         </section>
 

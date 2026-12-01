@@ -1,5 +1,6 @@
 import { generateStaticParamsFor, importPage } from 'nextra/pages'
 import { useMDXComponents as getMDXComponents } from '../../../mdx-components'
+import { docsCanonical } from '../../../lib/seo'
 
 export const generateStaticParams = generateStaticParamsFor('mdxPath')
 
@@ -9,7 +10,7 @@ export async function generateMetadata(props: {
   const params = await props.params
   const pathSegments = params.mdxPath ?? []
   const { metadata } = await importPage(pathSegments)
-  return metadata ?? {}
+  return { ...metadata, alternates: { canonical: docsCanonical(pathSegments) } }
 }
 
 export default async function Page(props: {

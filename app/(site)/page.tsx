@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { DISCORD_URL, GITHUB_URL, SiteFooter, SiteHeader } from '../../components/site/chrome'
 import { AgentGlobe } from '../../components/site/home/agent-globe'
@@ -5,6 +6,34 @@ import { AppPreview } from '../../components/site/home/app-preview'
 import { CommandCard, InstallPanel } from '../../components/site/home/copy-command'
 import { Features } from '../../components/site/home/features'
 import { UseCaseMarquee } from '../../components/site/home/use-cases'
+import { JsonLd } from '../../components/site/json-ld'
+import { SITE_URL, absoluteUrl, organizationJsonLd, pageMetadata, websiteJsonLd } from '../../lib/seo'
+
+const DESCRIPTION =
+  'Hybro is an open-source, self-hosted platform that connects A2A agents, runs multi-agent chats, and lets MCP clients reach your agents, with a person approving what matters.'
+
+export const metadata: Metadata = pageMetadata({
+  path: '/',
+  title: 'Hybro: The Open-Source Interoperability Engine for AI Agents',
+  description: DESCRIPTION,
+  image: { url: '/og/hybro.png', alt: 'Hybro: the open-source interoperability engine for AI agents' },
+  absoluteTitle: true,
+})
+
+const SOFTWARE_JSON_LD = {
+  '@context': 'https://schema.org',
+  // Open-source code rather than SoftwareApplication, whose rich result requires ratings we do not have.
+  '@type': 'SoftwareSourceCode',
+  name: 'Hybro',
+  url: SITE_URL,
+  description: DESCRIPTION,
+  codeRepository: GITHUB_URL,
+  license: 'https://www.apache.org/licenses/LICENSE-2.0',
+  runtimePlatform: 'Docker on macOS or Linux (amd64, arm64)',
+  isAccessibleForFree: true,
+  subjectOf: { '@type': 'WebPage', name: 'Hybro documentation', url: absoluteUrl('/docs/hybro') },
+  publisher: { '@id': `${SITE_URL}/#organization` },
+}
 
 function Requirements({ items }: { items: [string, string][] }) {
   return (
@@ -22,6 +51,7 @@ function Requirements({ items }: { items: [string, string][] }) {
 export default function HomePage() {
   return (
     <div className="site home" style={{ position: 'relative' }}>
+      <JsonLd data={[organizationJsonLd(), websiteJsonLd(), SOFTWARE_JSON_LD]} />
       <div className="home-mist" aria-hidden="true" />
       <SiteHeader current="home" />
 
