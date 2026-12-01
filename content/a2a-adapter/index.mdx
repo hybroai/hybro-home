@@ -5,7 +5,7 @@
 - [PyPI Package](https://pypi.org/project/a2a-adapter/)
 - [GitHub Repository](https://github.com/hybroai/a2a-adapter)
 
-The current `0.2.x` release uses `a2a-sdk[http-server]` 1.x and supports A2A 1.0 while retaining compatibility routes for older clients.
+The package is built on the official A2A Python SDK (`a2a-sdk[http-server]` 1.x). It serves A2A 1.0 and keeps compatibility routes for clients that still speak A2A 0.3. See the [changelog](https://github.com/hybroai/a2a-adapter/blob/main/CHANGELOG.md) for what each release changed.
 
 ## Installation
 
@@ -24,18 +24,23 @@ Install the CLI as an isolated tool so the `a2a-adapter` command lands on your `
 Run the command from the project directory the agent should work in:
 
 ```bash
-a2a-adapter pi --port 9012
-a2a-adapter codex --port 9011
 a2a-adapter claude --port 9010
+a2a-adapter codex --port 9011
+a2a-adapter pi --port 9012
+a2a-adapter antigravity --port 9014
 a2a-adapter openclaw --port 9008
+a2a-adapter dsh --port 9013
 ```
 
-Use `--cwd /path/to/project` to select another directory. Server options go before `--`; native agent options go after it:
+`dsh` serves DeepSeek Harness and needs the `[deepseek-harness]` extra; see [Quick Start](/docs/a2a-adapter/quick-start#deepseek-harness). Use `--cwd /path/to/project` to select another directory. Server options go before `--`; native agent options go after it:
 
 ```bash
 a2a-adapter pi --port 9012 -- --model <model> --thinking high
 a2a-adapter codex --port 9011 -- --model <model> --sandbox workspace-write
+a2a-adapter antigravity --port 9014 -- --model <model> --mode accept-edits
 ```
+
+The server binds `127.0.0.1`, so only this machine can reach it. To accept remote connections, pass `--host 0.0.0.0` together with a bearer token in `A2A_AUTH_TOKEN` or `--auth-token`.
 
 CLI servers name their Agent Card `<Agent> (<folder>)`, for example `Claude Code (my-app)`, with the description `<Agent> agent working in <folder>`. Override them with `--name` and `--description`.
 
@@ -67,8 +72,11 @@ The legacy `/.well-known/agent.json` alias is also served.
 | --- | --- | ---: |
 | Claude Code | `ClaudeCodeAdapter` | Yes |
 | Codex | `CodexAdapter` | No |
+| Antigravity CLI (`agy`) | `AntigravityAdapter` | Yes |
 | Pi | `PiAdapter` | Yes |
 | OpenClaw | `OpenClawAdapter` | No |
+| DeepSeek Harness | `DeepSeekHarnessAdapter` | Yes |
+| DeepSeek Harness, headless CLI (stateless) | `DeepSeekHarnessHeadlessAdapter` | No |
 | Hermes Agent | `HermesAdapter` | Yes |
 | n8n | `N8nAdapter` | No |
 | LangGraph | `LangGraphAdapter` | Yes |
@@ -85,6 +93,8 @@ See [Adapters](/docs/a2a-adapter/adapters) for setup notes and [API Reference](/
 - A2A Agent Card generation
 - JSON-RPC and REST routes from the official A2A SDK
 - Task lifecycle and SSE streaming
-- Push-notification configuration
+- Optional bearer-token auth and opt-in push notifications
+- Generic error messages for clients, with details kept in the server log
+- Pausing a task for the user's reply (`input-required`)
 - A2A 1.0 and v0.3 compatibility handling
 - Adapter cleanup when the server shuts down

@@ -10,7 +10,11 @@ cd a2a-adapter
 pip install -r examples/requirements.txt
 ```
 
-`examples/requirements.txt` installs `a2a-adapter[all]` and `langchain-openai`, which the LangChain example uses.
+`examples/requirements.txt` installs `a2a-adapter[all]` and `langchain-openai`, which the LangChain example uses. It pins an older release, which lacks `AntigravityAdapter` and binds `0.0.0.0` by default. Install the checkout itself so the examples match these docs:
+
+```bash
+pip install -e '.[all]'
+```
 
 Framework-specific extras are also available:
 
@@ -18,6 +22,7 @@ Framework-specific extras are also available:
 pip install 'a2a-adapter[crewai]'
 pip install 'a2a-adapter[langchain]'
 pip install 'a2a-adapter[langgraph]'
+pip install 'a2a-adapter[deepseek-harness]'  # not included in [all]
 ```
 
 ## CLI examples
@@ -25,10 +30,12 @@ pip install 'a2a-adapter[langgraph]'
 No Python file is required for the supported CLI-backed agents:
 
 ```bash
-a2a-adapter pi --port 9012
-a2a-adapter codex --port 9011
 a2a-adapter claude --port 9010
+a2a-adapter codex --port 9011
+a2a-adapter pi --port 9012
+a2a-adapter antigravity --port 9014
 a2a-adapter openclaw --port 9008
+a2a-adapter dsh --port 9013
 ```
 
 Hermes is currently available through the Python SDK, not the thin CLI.
@@ -39,8 +46,10 @@ Hermes is currently available through the Python SDK, not the thin CLI.
 | --- | --- | ---: | ---: |
 | `claude_code_agent.py` | Claude Code | Yes | 9010 |
 | `codex_agent.py` | Codex | No | 9011 |
+| `antigravity_agent.py` | Antigravity CLI | Yes | 9014 |
 | `pi_agent.py` | Pi | Yes | 9012 |
 | `openclaw_agent.py` | OpenClaw | No | 9008 |
+| `deepseek_harness_agent.py` | DeepSeek Harness | Yes | 9010 |
 | `hermes_agent.py` | Hermes Agent | Yes | 9010 |
 | `n8n_agent.py` | n8n | No | 9000 |
 | `langgraph_server.py` | LangGraph | Yes | 9002 |
@@ -65,7 +74,7 @@ python examples/single_agent_client.py
 
 `single_agent_client.py` sends to `http://localhost:9000`; edit `agent_url` to test a server on another port.
 
-The Claude Code, Codex, and Pi examples take an optional project path:
+The Claude Code, Codex, Antigravity, Pi, and DeepSeek Harness examples take an optional project path:
 
 ```bash
 python examples/claude_code_agent.py /path/to/project
@@ -101,6 +110,8 @@ serve_agent(adapter, port=9000)
 - **OpenAI-backed examples:** set `OPENAI_API_KEY`
 - **Claude Code:** install `@anthropic-ai/claude-code` and sign in, or set `ANTHROPIC_API_KEY`. Set `A2A_CLAUDE_SKIP_PERMISSIONS=1` only in a trusted sandbox
 - **Codex:** install `@openai/codex` and sign in. `A2A_CODEX_BYPASS_APPROVALS=1` and `A2A_CODEX_SKIP_GIT_CHECK=1` are available for trusted sandboxes
+- **Antigravity CLI:** install `agy` and run it once to sign in. `A2A_ANTIGRAVITY_SKIP_PERMISSIONS=1` is available for trusted sandboxes
 - **Pi:** install Pi, or set `A2A_PI_COMMAND` (read by the CLI and `pi_agent.py`). `pi_agent.py` also reads `A2A_PI_SESSION_ID`
 - **Ollama:** start Ollama and pull the configured model
+- **DeepSeek Harness:** install the `[deepseek-harness]` extra and set `DEEPSEEK_API_KEY`. `deepseek_harness_agent.py` reads the model from `A2A_DSH_MODEL`
 - **Hermes:** put a Hermes Agent checkout on `PYTHONPATH` and run `hermes setup`

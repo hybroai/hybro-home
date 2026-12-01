@@ -57,7 +57,7 @@ export const ADAPTER_FAQ: Faq[] = [
   {
     question: 'How is the A2A Adapter different from the A2A SDK?',
     answer:
-      'The A2A Adapter is built on the official A2A Python SDK and fills in the server side for you: the Agent Card, JSON-RPC and REST routes, the task lifecycle, SSE streaming and push-notification configuration. You only write or point to the agent.',
+      'The A2A Adapter is built on the official A2A Python SDK and fills in the server side for you: the Agent Card, JSON-RPC and REST routes, the task lifecycle, SSE streaming and optional push notifications. You only write or point to the agent.',
   },
   {
     question: 'Which versions of the A2A protocol does the A2A Adapter support?',

@@ -7,15 +7,16 @@ Hybro speaks A2A protocol 1.0. A 1.0 card advertises endpoints through `supporte
 ## Option 1 — Expose a coding-agent CLI
 
 ```bash
-pip install a2a-adapter
+uv tool install a2a-adapter    # or: pipx install a2a-adapter
 
-a2a-adapter pi --port 9012
-a2a-adapter codex --port 9011
 a2a-adapter claude --port 9010
+a2a-adapter codex --port 9011
+a2a-adapter pi --port 9012
+a2a-adapter antigravity --port 9014
 a2a-adapter openclaw --port 9008
 ```
 
-Run the command from the project directory the agent should work in. See [A2A Adapter Quick Start](/docs/a2a-adapter/quick-start) for server options and native argument passthrough.
+Run the command from the project directory the agent should work in. The adapter binds `127.0.0.1`, so only this machine can reach it; see [Verify and connect](#verify-and-connect) when Hybro runs in Docker. See [A2A Adapter Quick Start](/docs/a2a-adapter/quick-start) for server options and native argument passthrough.
 
 ## Option 2 — Wrap Python code
 
@@ -29,7 +30,7 @@ adapter = CallableAdapter(func=echo, name="Echo Agent")
 serve_agent(adapter, port=9000)
 ```
 
-Built-in integrations include Pi, Claude Code, Codex, OpenClaw, Hermes, Ollama, n8n, LangChain, LangGraph, CrewAI, and Python callables.
+Built-in integrations include Claude Code, Codex, Antigravity CLI, Pi, OpenClaw, DeepSeek Harness, Hermes, Ollama, n8n, LangChain, LangGraph, CrewAI, and Python callables.
 
 ## Option 3 — Implement `BaseA2AAdapter`
 
@@ -64,3 +65,5 @@ Hybro understands A2A's `input-required` state. An agent that needs an answer mi
 1. Confirm `/.well-known/agent-card.json` loads
 2. Test the server in Hybro's [integrated inspection flow](/docs/hybro/agent-developers/a2a-inspector)
 3. [Register it](/docs/hybro/agent-developers/agent-registration), or choose **Network > Add agent > Scan Local Agent** for a server running on the Docker host. Discovery also runs every 120 seconds, scanning `host.docker.internal` ports 1024–65535 and skipping the bundled agents' ports
+
+A Hybro container reaches the host through `host.docker.internal`. Docker Desktop forwards that to the host's loopback, but on Linux it is the bridge gateway, so an agent bound to `127.0.0.1` is unreachable. Bind it to the Docker bridge address that `host.docker.internal` resolves to, usually `--host 172.17.0.1` (or `host="172.17.0.1"` in `serve_agent()`), which containers can reach and the rest of the network cannot. Avoid `0.0.0.0` without a firewall rule for the port: the agent runs commands for anyone who can reach it.

@@ -14,22 +14,24 @@ uv tool install a2a-adapter    # or: pipx install a2a-adapter
 
 Upgrade later with `uv tool upgrade a2a-adapter`. Avoid a system-wide `pip install`: the built-in `pip` on macOS runs Python 3.9, which is too old, and Homebrew and many Linux distributions block it (PEP 668).
 
-The adapter wraps the agent you already have; it does not install it. Install the underlying agent CLI (`pi`, `codex`, `claude`, or `openclaw`) and complete its normal sign-in, for example by running `claude` once.
+The adapter wraps the agent you already have; it does not install it. Install the underlying agent CLI (`claude`, `codex`, `agy`, `pi`, or `openclaw`) and complete its normal sign-in, for example by running `claude` once. If the agent is not on `PATH`, pass `--executable /path/to/agent`. DeepSeek Harness runs through its Python SDK instead; see [DeepSeek Harness](#deepseek-harness) below.
 
 ### 2. Start an A2A server
 
 From the target project directory:
 
 ```bash
-a2a-adapter pi --port 9012
+a2a-adapter claude --port 9010
 ```
 
 Equivalent examples:
 
 ```bash
 a2a-adapter codex --port 9011
-a2a-adapter claude --port 9010
+a2a-adapter pi --port 9012
+a2a-adapter antigravity --port 9014
 a2a-adapter openclaw --port 9008
+a2a-adapter dsh --port 9013
 ```
 
 Common server options:
@@ -39,23 +41,40 @@ Common server options:
 | `--cwd` | current directory | Agent working directory |
 | `--host` | `127.0.0.1` | A2A bind host |
 | `--port` | `9000` | A2A server port |
-| `--timeout` | `600` | Agent timeout in seconds |
+| `--auth-token` | none, or `$A2A_AUTH_TOKEN` | Require `Authorization: Bearer <token>` on every request except the Agent Card |
+| `--push-notifications` | off | Accept push-notification configs and POST task updates to them |
+| `--allow-private-push-urls` | off | With `--push-notifications`, also allow receivers on localhost and private networks |
+| `--expose-error-details` | off | Send exception text to clients, for local debugging only |
+| `--timeout` | `600` | Total time per request, in seconds |
 | `--name` | `<Agent> (<folder>)`, e.g. `Claude Code (my-app)` | Agent Card display name |
 | `--description` | `<Agent> agent working in <folder>` | Agent Card description |
-| `--log-level` | `info` | Uvicorn log level |
-| `--executable` | `claude`, `codex`, `pi` (or `$A2A_PI_COMMAND`), `openclaw` | Underlying executable |
+| `--skill` | one skill from the card name and description | Agent Card skill as JSON (`id`, `name`, `description`, at least one entry in `tags`, optional `examples`); repeatable |
+| `--log-level` | `warning` | Uvicorn log level |
+| `-q` / `-v` / `--debug` | normal | Terminal output: startup card and errors only, full prompt and reply text, or raw A2A payloads too |
+| `--executable` | `claude`, `codex`, `agy`, `pi` (or `$A2A_PI_COMMAND`), `openclaw`; for `dsh`, the runtime bundled with the SDK | Underlying executable |
 
-The CLI binds `127.0.0.1` by default. Pass `--host 0.0.0.0` to accept connections from other machines.
+The CLI binds `127.0.0.1` by default, so only this machine can reach it. To accept connections from other machines, pass `--host 0.0.0.0` and require a token. Prefer the environment variable, since command-line arguments are visible in `ps`:
+
+```bash
+A2A_AUTH_TOKEN=<token> a2a-adapter claude --host 0.0.0.0 --port 9010
+```
+
+When a task fails, the client gets a generic message with the task id, and the error goes to the terminal. Add `--debug` to see the traceback.
 
 Agent-specific options:
 
 | Agent | Option | Default |
 | --- | --- | --- |
 | `pi` | `--session-id` | `a2a-pi-agent` |
-| `pi` | `--session-dir` | `<cwd>/.a2a-adapter/pi/sessions` |
+| `pi` | `--session-dir` | `sessions` in the per-user state directory (see below) |
 | `openclaw` | `--session-id` | generated |
 | `openclaw` | `--agent-id` | OpenClaw default |
 | `openclaw` | `--thinking` | `low` (one of `off`, `minimal`, `low`, `medium`, `high`, `xhigh`) |
+| `dsh` | `--model`, `--provider` | the SDK's defaults |
+| `dsh` | `--profile` | `sdk` |
+| `dsh` | `--dsh-home` | `$DSH_HOME`, else a per-user state directory |
+| `dsh` | `--reasoning-effort`, `--max-tokens` | the SDK's defaults |
+| `dsh` | `--startup-timeout` | `30` seconds |
 
 Adapter-owned OpenClaw options stay before any separator:
 
@@ -76,7 +95,9 @@ The adapter owns protocol and session flags, and rejects them after `--`:
 | Pi | `--mode`, `--print`/`-p`, `--continue`/`-c`, `--resume`/`-r`, `--session`, `--session-id`, `--session-dir`, `--fork`, `--no-session` |
 | Codex | `--json`, `--output-last-message`/`-o`, `--ephemeral`, `--cd`/`-C`, and the `resume` and `review` subcommands |
 | Claude Code | `--print`/`-p`, `--output-format`, `--resume`, `--continue`/`-c`, `--session-id`, `--disallowedTools` |
-| OpenClaw | `--local`, `--message`, `--json`, `--session-id`, `--thinking`, `--agent` (use `--thinking` and `--agent-id` before `--`) |
+| Antigravity | `--print`/`--prompt`/`-p`, `--output-format`, `--input-format`, `--conversation`, `--continue`/`-c`, `--disable-slash-commands` |
+| OpenClaw | `--local`, `--message`/`-m`, `--message-file`, `--json`, `--session-id`, `--thinking`, `--agent` (use `--thinking` and `--agent-id` before `--`) |
+| DeepSeek Harness | takes no options after `--`; use the `dsh` options above |
 
 Run `a2a-adapter <agent> -help` for agent-specific options.
 
@@ -87,24 +108,54 @@ A2A_PI_COMMAND='npx tsx /path/to/pi/packages/coding-agent/src/cli.ts' \
   a2a-adapter pi --port 9012
 ```
 
+### DeepSeek Harness
+
+DeepSeek Harness runs through its Python SDK rather than a CLI, so install the CLI with its extra. Upgrading an install made without the extra does not add it. The SDK ships binary wheels for Linux x64 and arm64, macOS 14 or newer, and Windows x64.
+
+```bash
+uv tool install "a2a-adapter[deepseek-harness]"
+# or: pipx install --force "a2a-adapter[deepseek-harness]"
+```
+
+Set `DEEPSEEK_API_KEY` in the environment, then start it:
+
+```bash
+a2a-adapter dsh --port 9013 --model <model>
+```
+
+Each A2A conversation gets its own durable dsh session under `--dsh-home`, so it resumes after the server restarts. Turns run one at a time across all conversations, and `--timeout` counts only a turn's own run. On Windows, pass `--executable` the runtime executable rather than the `dsh` console script.
+
+### Antigravity CLI
+
+The Antigravity CLI uses the credentials cached by an interactive `agy` login (run `agy` once to sign in), or its Gemini API key or ADC setup. Headless runs never stop to ask: agy's default headless mode runs shell commands and edits files in `--cwd` without asking, skips actions its permission policy does not allow, and skips the agent's questions to the user. Restrict tools in `~/.gemini/antigravity-cli/settings.json`, or pin a mode after `--`, for example `-- --mode plan`. agy takes the prompt as an argument, so prompts over about 128 KiB are rejected.
+
 ### Configuring the agent
 
 The adapter runs the agent non-interactively (for example `claude -p` or `codex exec`), so there is no agent UI to change settings in. Configure it the same way you would without the adapter:
 
-- **The agent's own config files.** The adapter runs the agent as you, in the `--cwd` folder, so it reads your usual setup: `~/.claude/settings.json`, `CLAUDE.md`, and MCP servers for Claude Code; `~/.codex/config.toml` and `AGENTS.md` for Codex; Pi's settings and installed extensions. Claude Code, Codex, and OpenClaw start a fresh process for each request, so changes apply to the next request. Pi keeps one process running, so restart the server after changing Pi's config.
+- **The agent's own config files.** The adapter runs the agent as you, in the `--cwd` folder, so it reads your usual setup: `~/.claude/settings.json`, `CLAUDE.md`, and MCP servers for Claude Code; `~/.codex/config.toml` and `AGENTS.md` for Codex; `~/.gemini/antigravity-cli/settings.json` for the Antigravity CLI; Pi's settings and installed extensions. Claude Code, Codex, Antigravity, and OpenClaw start a fresh process for each request, so changes apply to the next request. Pi keeps one process running, so restart the server after changing Pi's config.
 - **Native CLI flags after `--`.** Use these for settings that should apply only to this server, such as a different model or sandbox mode.
 
-Claude Code and Codex ask for approval before risky actions. Because no one is attached to answer, opt in explicitly when the agent should run unattended:
+Claude Code and Codex ask for approval before risky actions, and Antigravity skips actions its policy does not allow. Because no one is attached to answer, opt in explicitly when the agent should run unattended:
 
 | Variable | Effect |
 | --- | --- |
 | `A2A_CLAUDE_SKIP_PERMISSIONS=1` | Adds `--dangerously-skip-permissions` to Claude Code |
 | `A2A_CODEX_BYPASS_APPROVALS=1` | Adds `--dangerously-bypass-approvals-and-sandbox` to Codex |
 | `A2A_CODEX_SKIP_GIT_CHECK=1` | Adds `--skip-git-repo-check` to Codex |
+| `A2A_ANTIGRAVITY_SKIP_PERMISSIONS=1` | Adds `--dangerously-skip-permissions` to the Antigravity CLI |
 
 Use these only in trusted, sandboxed environments.
 
-Claude Code, Codex, and Pi keep session state under `<cwd>/.a2a-adapter/`. Add that folder to `.gitignore`.
+Claude Code, Codex, Antigravity, and Pi keep session state per user, outside the project: under `$XDG_STATE_HOME/a2a-adapter/<agent>/<hash of --cwd>/`, or `~/.local/state/a2a-adapter/...` when `XDG_STATE_HOME` is unset. With Claude Code, Codex, and Antigravity, each A2A conversation (`contextId`) resumes the same agent session after the server restarts; requests without a `contextId` share one saved session. Pi keeps its single session (`--session-id`) for the working directory.
+
+Versions up to 0.2.15 kept this state in `<cwd>/.a2a-adapter/`, which is no longer read. To keep existing Codex or Pi sessions, move the contents of `<cwd>/.a2a-adapter/<agent>/` into the new directory, which this command prints when run in the agent's working directory (replace `pi` with `codex` for Codex). Otherwise delete the old folder; old Claude Code entries were never reused.
+
+```bash
+uvx --from a2a-adapter python -c "from a2a_adapter.base_adapter import default_state_dir; print(default_state_dir('pi', '.'))"
+```
+
+On POSIX, cancel, timeout, and shutdown stop the agent and everything it started. Agents run detached from the server's terminal, so a tool that prompts on `/dev/tty`, such as an SSH passphrase prompt, fails instead of prompting.
 
 ## Option B — Python SDK
 
@@ -116,11 +167,14 @@ Install into your project's virtual environment:
 pip install a2a-adapter
 ```
 
-Install optional framework dependencies when needed. n8n, Ollama, callable and the CLI-backed adapters need no extra:
+Install optional framework dependencies when needed. n8n, Ollama, callable, and the CLI-backed adapters need no extra:
 
 ```bash
 pip install 'a2a-adapter[all]'
 # or: [crewai], [langchain], [langgraph]
+
+# [all] leaves out DeepSeek Harness; install its extra on its own:
+pip install 'a2a-adapter[deepseek-harness]'
 
 # Required by the ChatOpenAI example below:
 pip install langchain-openai
@@ -151,6 +205,8 @@ Verify the Agent Card:
 ```bash
 curl http://localhost:9000/.well-known/agent-card.json
 ```
+
+`serve_agent()` binds `127.0.0.1`. To accept remote connections, pass `host="0.0.0.0"` with `auth_token=`; see the [API Reference](/docs/a2a-adapter/api-reference).
 
 ## Framework example
 
@@ -189,3 +245,5 @@ Run it with an ASGI server such as Uvicorn:
 ```bash
 uvicorn app:app --host 0.0.0.0 --port 9000
 ```
+
+An app served on a public interface should require a token: pass `auth_token=` to `to_a2a()`, and every request except reading the Agent Card then needs `Authorization: Bearer <token>`.

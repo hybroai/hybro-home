@@ -1,6 +1,6 @@
 # API Reference
 
-Reference for the public `a2a-adapter` 0.2.x API. The current release depends on `a2a-sdk[http-server]>=1,<2`, and `a2a_adapter.__version__` reports the installed version.
+Reference for the public `a2a-adapter` Python API, following the latest release on [PyPI](https://pypi.org/project/a2a-adapter/). The package depends on `a2a-sdk[http-server]>=1,<2`, and `a2a_adapter.__version__` reports the installed version. Release notes and breaking changes are in the [changelog](https://github.com/hybroai/a2a-adapter/blob/main/CHANGELOG.md).
 
 ## Server functions
 
@@ -10,14 +10,30 @@ Reference for the public `a2a-adapter` 0.2.x API. The current release depends on
 def serve_agent(
     adapter: BaseA2AAdapter,
     agent_card: AgentCard | None = None,
-    host: str = "0.0.0.0",
+    host: str = "127.0.0.1",
     port: int = 9000,
     log_level: str = "info",
+    *,
+    auth_token: str | None = None,
+    push_notifications: bool | None = None,
+    allow_private_push_urls: bool = False,
+    expose_error_details: bool = False,
+    task_store: TaskStore | None = None,
     **kwargs,
 ) -> None
 ```
 
-Builds the A2A app and runs it with Uvicorn. Extra keyword arguments are passed to `uvicorn.run()`. When `agent_card` is omitted, the card URL is `http://<host>:<port>/`, with `0.0.0.0` and `::` shown as `localhost`.
+Builds the A2A app with `to_a2a()` and runs it with Uvicorn. Extra keyword arguments go to `uvicorn.Config` (for example `ssl_keyfile`); `workers` and `reload` raise `ValueError`.
+
+The server binds `127.0.0.1`, so only this machine can reach it. To accept remote connections, bind all interfaces and require a token:
+
+```python
+import os
+
+serve_agent(adapter, host="0.0.0.0", auth_token=os.environ["A2A_AUTH_TOKEN"])
+```
+
+Serving a non-loopback host without `auth_token` logs a warning. When `agent_card` is omitted, the card URL is `http://<host>:<port>/` (`https` when TLS files are passed), with `0.0.0.0` and `::` shown as `localhost` and IPv6 literals in brackets.
 
 ### `to_a2a()`
 
@@ -26,13 +42,23 @@ def to_a2a(
     adapter: BaseA2AAdapter,
     agent_card: AgentCard | None = None,
     task_store: TaskStore | None = None,
+    *,
+    auth_token: str | None = None,
+    push_notifications: bool | None = None,
+    allow_private_push_urls: bool = False,
+    expose_error_details: bool = False,
     **card_overrides,
 ) -> Any
 ```
 
-Returns a Starlette ASGI application. The app exposes A2A 1.0 JSON-RPC and REST routes, enables v0.3 compatibility, and calls `adapter.close()` on shutdown.
+Returns a Starlette ASGI application for another ASGI server to run. The app exposes A2A 1.0 JSON-RPC and REST routes, enables v0.3 compatibility, mounts JSON-RPC at `/`, and calls `adapter.close()` on shutdown.
 
-If no task store is supplied, `InMemoryTaskStore` is used. JSON-RPC is mounted at `/`, and push-notification configs are kept in memory. Without a `url` override, the generated card advertises `http://localhost:9000/`, so pass `url=` when deploying.
+- **`auth_token`**: every request except reading the Agent Card needs `Authorization: Bearer <token>`, or gets a 401. A generated card declares the bearer scheme; a card you pass in is served as given.
+- **`push_notifications`**: off by default. When on, push URLs on localhost, private networks and cloud-metadata addresses are rejected unless `allow_private_push_urls=True`. Without `auth_token`, anyone who reaches the server can make it send requests. A card you pass in decides this setting, and a value that disagrees with it raises `ValueError`.
+- **`expose_error_details`**: off by default. A failed task then reports a generic message with its task id, and the exception goes only to the server log. Turn it on for local debugging only.
+- **`task_store`**: the default store is in memory and keeps the 1,000 newest finished tasks; active tasks are never dropped. Pass `InMemoryTaskStore()` or a database store to keep everything.
+
+Without a `url` override, the generated card advertises `http://localhost:9000/`, so pass `url=` when deploying.
 
 ### `build_agent_card()`
 
@@ -43,7 +69,7 @@ def build_agent_card(
 ) -> AgentCard
 ```
 
-Builds an A2A 1.0 Agent Card from adapter metadata. Supported overrides include `name`, `description`, `version`, `streaming`, `url`, `provider`, `documentation_url`, and `icon_url`. `streaming=False` does not turn streaming off when `adapter.supports_streaming()` returns `True`. Cards always advertise push notifications. Skill dicts accept `id`, `name`, `description`, `tags`, `examples`, `input_modes`, and `output_modes`.
+Builds an A2A 1.0 Agent Card from adapter metadata. Supported overrides include `name`, `description`, `version`, `streaming`, `url`, `provider`, `documentation_url`, `icon_url`, `bearer_auth` (declare a bearer-token scheme, default `False`), and `push_notifications` (default `False`). `streaming=False` turns streaming off on the card even when the adapter can stream, so the server rejects streaming requests; `message/send` keeps working. Leave it out to detect streaming from the adapter. Skill dicts accept `id`, `name`, `description`, `tags`, `examples`, `input_modes`, and `output_modes`.
 
 Generated cards are served at both:
 
@@ -62,10 +88,10 @@ async def invoke(
     user_input: str,
     context_id: str | None = None,
     **kwargs,
-) -> str | list[Part]
+) -> str | list[Part] | InputRequired
 ```
 
-Return text or A2A `Part` objects. The full A2A request context is available as `kwargs.get("context")`.
+Return text, A2A `Part` objects, or `InputRequired`. The full A2A request context is available as `kwargs.get("context")`.
 
 ### `stream()`
 
@@ -75,10 +101,10 @@ async def stream(
     user_input: str,
     context_id: str | None = None,
     **kwargs,
-) -> AsyncIterator[str | Part]
+) -> AsyncIterator[str | Part | InputRequired]
 ```
 
-Optional. Yield text or `Part` chunks. The executor calls `stream()` when `supports_streaming()` returns `True`, and `invoke()` otherwise.
+Optional. Yield text or `Part` chunks; `InputRequired` may only be the last item. The executor calls `stream()` when `supports_streaming()` returns `True`, and `invoke()` otherwise. A stream that yields nothing is reported as `[Empty response]`.
 
 ### `cancel()`
 
@@ -127,7 +153,31 @@ class AdapterMetadata:
     provider: dict | None = None
     documentation_url: str | None = None
     icon_url: str | None = None
+    extensions: list[dict] = []
 ```
+
+`extensions` lists the A2A extensions the agent supports, as dicts with `uri` (required), `description`, `required` (default `False`), and `params`. They are published under `capabilities.extensions` on the card.
+
+## Asking the user and reporting errors
+
+### `InputRequired`
+
+```python
+@dataclass(frozen=True)
+class InputRequired:
+    message: str | Part | list[Part] = ""
+    metadata: dict[str, Any] | None = None
+```
+
+Return it from `invoke()`, or yield it as the last item of `stream()`, to end the task in `input-required` instead of `completed`, with `message` as the status message. Output streamed before it stays in the task's artifact. The client answers by sending its next message to the same task, which reaches your adapter with `context.current_task` set. `metadata` is stored on the status message, so on the reply you can read it back from `context.current_task.status.message.metadata`.
+
+### `UserFacingError`
+
+Clients do not see exception text by default. Raise `UserFacingError("...")` when the message is safe to show; it is sent as is, so it must hold no paths, URLs, tokens, or tool output. Adapter timeouts are reported this way, with only what timed out and the number of seconds.
+
+### `CancelledByAdapterError`
+
+Raise it when the adapter detects that its task was cancelled; see `cancel()` above.
 
 ## Loader functions
 
@@ -148,7 +198,7 @@ adapter = load_adapter({
 })
 ```
 
-Built-in registry names include `n8n`, `crewai`, `langchain`, `langgraph`, `callable`, `openclaw`, `ollama`, `claude-code`, `codex`, `hermes`, and `pi`. Every key other than `adapter` becomes a constructor argument. Registered names take precedence over built-ins, and an unknown name raises `ValueError` listing the available names.
+Built-in registry names are `n8n`, `crewai`, `langchain`, `langgraph`, `callable`, `openclaw`, `ollama`, `claude-code`, `codex`, `antigravity`, `hermes`, `pi`, `deepseek-harness`, and `deepseek-harness-headless`. Every key other than `adapter` becomes a constructor argument. Registered names take precedence over built-ins, and an unknown name raises `ValueError` listing the available names.
 
 ### `register_adapter()`
 
@@ -173,10 +223,13 @@ The package root lazily exports:
 - `OllamaAdapter` and `OllamaClient`
 - `ClaudeCodeAdapter`
 - `CodexAdapter`
+- `AntigravityAdapter`
 - `HermesAdapter`
 - `PiAdapter`
+- `DeepSeekHarnessAdapter`
+- `DeepSeekHarnessHeadlessAdapter`
 
-It also exports `CancelledByAdapterError`.
+It also exports `AdapterMetadata`, `InputRequired`, `UserFacingError`, and `CancelledByAdapterError`.
 
 ## Deprecated 0.1 names
 
@@ -189,23 +242,28 @@ The 0.1 compatibility names still exist but are deprecated:
 | `build_agent_app()` | `to_a2a()` |
 | `*AgentAdapter` classes | shorter `*Adapter` classes |
 
-`load_a2a_agent()` is async and supports only `n8n`, `crewai`, `langchain`, `langgraph`, `callable`, and `openclaw`. The `*AgentAdapter` classes exist only for those six and are imported from `a2a_adapter.integrations`. All deprecated names are slated for removal in 0.3. New code should use the 0.2 API shown above.
+`load_a2a_agent()` is async and supports only `n8n`, `crewai`, `langchain`, `langgraph`, `callable`, and `openclaw`. The `*AgentAdapter` classes exist only for those six and are imported from `a2a_adapter.integrations`. New code should use the API shown above.
 
 ## Thin CLI
 
 ```text
-a2a-adapter {pi,codex,claude,openclaw} [server options] -- [agent options]
+a2a-adapter {pi,codex,claude,antigravity,openclaw,dsh} [server options] -- [agent options]
 ```
 
-Server options include `--cwd`, `--host` (default `127.0.0.1`), `--port` (`9000`), `--timeout` (`600`), `--name` (`<Agent> (<folder>)`), `--description`, `--log-level` (`info`), and `--executable`. Pi also supports `--session-id` (default `a2a-pi-agent`) and `--session-dir`; OpenClaw supports `--session-id`, `--agent-id`, and `--thinking` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`; default `low`). `-h`, `--help`, and `-help` print usage. See [Quick Start](/docs/a2a-adapter/quick-start) for managed flags.
+Server options include `--cwd`, `--host` (default `127.0.0.1`), `--port` (`9000`), `--auth-token` (or `$A2A_AUTH_TOKEN`), `--push-notifications`, `--allow-private-push-urls`, `--expose-error-details`, `--timeout` (`600`), `--name` (`<Agent> (<folder>)`), `--description`, `--skill` (repeatable), `--log-level` (`warning`), `-q`/`--quiet`, `-v`/`--verbose`, `--debug`, and `--executable`. Pi also supports `--session-id` (default `a2a-pi-agent`) and `--session-dir`; OpenClaw supports `--session-id`, `--agent-id`, and `--thinking` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`; default `low`); `dsh` supports `--model`, `--provider`, `--profile` (default `sdk`), `--dsh-home`, `--reasoning-effort`, `--max-tokens`, and `--startup-timeout` (`30`). `-h`, `--help`, and `-help` print usage. See [Quick Start](/docs/a2a-adapter/quick-start) for managed flags.
 
 ## Environment variables
 
 | Variable | Read by | Effect |
 | --- | --- | --- |
+| `A2A_AUTH_TOKEN` | CLI | Bearer token when `--auth-token` is not given |
 | `A2A_CLAUDE_SKIP_PERMISSIONS` | `ClaudeCodeAdapter` | `1` or `true` adds `--dangerously-skip-permissions` |
 | `A2A_CODEX_BYPASS_APPROVALS` | `CodexAdapter` | `1` or `true` adds `--dangerously-bypass-approvals-and-sandbox` |
 | `A2A_CODEX_SKIP_GIT_CHECK` | `CodexAdapter` | `1` or `true` adds `--skip-git-repo-check` |
+| `A2A_ANTIGRAVITY_SKIP_PERMISSIONS` | `AntigravityAdapter` | `1` or `true` adds `--dangerously-skip-permissions` |
 | `A2A_PI_COMMAND` | CLI | Pi command when `--executable` is not given, split like a shell command |
+| `DEEPSEEK_API_KEY` | DeepSeek Harness SDK | DeepSeek API key; prefer it over the `api_key` argument |
+| `DSH_HOME` | DeepSeek Harness adapters | Session directory when `dsh_home` / `--dsh-home` is not given |
+| `XDG_STATE_HOME` | Claude Code, Codex, Antigravity, Pi, and DeepSeek Harness adapters | Base of the per-user state directory when set to an absolute path (default `~/.local/state`) |
 
 Use the permission and approval variables only in trusted, sandboxed environments.
