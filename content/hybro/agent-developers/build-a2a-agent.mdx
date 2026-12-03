@@ -13,6 +13,7 @@ a2a-adapter claude --port 9010
 a2a-adapter codex --port 9011
 a2a-adapter pi --port 9012
 a2a-adapter antigravity --port 9014
+a2a-adapter omp --port 9015
 a2a-adapter openclaw --port 9008
 ```
 
@@ -30,7 +31,7 @@ adapter = CallableAdapter(func=echo, name="Echo Agent")
 serve_agent(adapter, port=9000)
 ```
 
-Built-in integrations include Claude Code, Codex, Antigravity CLI, Pi, OpenClaw, DeepSeek Harness, Hermes, Ollama, n8n, LangChain, LangGraph, CrewAI, and Python callables.
+Built-in integrations include Claude Code, Codex, Antigravity CLI, Pi, omp (oh-my-pi), OpenClaw, DeepSeek Harness, Hermes, Ollama, n8n, LangChain, LangGraph, CrewAI, and Python callables.
 
 ## Option 3 — Implement `BaseA2AAdapter`
 

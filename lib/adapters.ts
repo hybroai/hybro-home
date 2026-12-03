@@ -9,6 +9,7 @@ export const ADAPTERS: Adapter[] = [
   { name: 'Codex', cls: 'CodexAdapter', logo: 'codex', streaming: 'no' },
   { name: 'Antigravity CLI', cls: 'AntigravityAdapter', logo: 'antigravity', streaming: 'yes' },
   { name: 'Pi', cls: 'PiAdapter', logo: 'pi', streaming: 'yes' },
+  { name: 'omp (oh-my-pi)', cls: 'OmpAdapter', logo: 'omp', streaming: 'yes' },
   { name: 'OpenClaw', cls: 'OpenClawAdapter', logo: 'openclaw', streaming: 'no' },
   { name: 'DeepSeek Harness', cls: 'DeepSeekHarnessAdapter', logo: 'deepseek', streaming: 'yes' },
   { name: 'Hermes Agent', cls: 'HermesAdapter', logo: 'hermes', streaming: 'yes' },

@@ -198,7 +198,7 @@ adapter = load_adapter({
 })
 ```
 
-Built-in registry names are `n8n`, `crewai`, `langchain`, `langgraph`, `callable`, `openclaw`, `ollama`, `claude-code`, `codex`, `antigravity`, `hermes`, `pi`, `deepseek-harness`, and `deepseek-harness-headless`. Every key other than `adapter` becomes a constructor argument. Registered names take precedence over built-ins, and an unknown name raises `ValueError` listing the available names.
+Built-in registry names are `n8n`, `crewai`, `langchain`, `langgraph`, `callable`, `openclaw`, `ollama`, `claude-code`, `codex`, `antigravity`, `hermes`, `pi`, `omp`, `deepseek-harness`, and `deepseek-harness-headless`. Every key other than `adapter` becomes a constructor argument. Registered names take precedence over built-ins, and an unknown name raises `ValueError` listing the available names.
 
 ### `register_adapter()`
 
@@ -226,6 +226,7 @@ The package root lazily exports:
 - `AntigravityAdapter`
 - `HermesAdapter`
 - `PiAdapter`
+- `OmpAdapter`
 - `DeepSeekHarnessAdapter`
 - `DeepSeekHarnessHeadlessAdapter`
 
@@ -247,10 +248,10 @@ The 0.1 compatibility names still exist but are deprecated:
 ## Thin CLI
 
 ```text
-a2a-adapter {pi,codex,claude,antigravity,openclaw,dsh} [server options] -- [agent options]
+a2a-adapter {pi,codex,claude,antigravity,omp,openclaw,dsh} [server options] -- [agent options]
 ```
 
-Server options include `--cwd`, `--host` (default `127.0.0.1`), `--port` (`9000`), `--auth-token` (or `$A2A_AUTH_TOKEN`), `--push-notifications`, `--allow-private-push-urls`, `--expose-error-details`, `--timeout` (`600`), `--name` (`<Agent> (<folder>)`), `--description`, `--skill` (repeatable), `--log-level` (`warning`), `-q`/`--quiet`, `-v`/`--verbose`, `--debug`, and `--executable`. Pi also supports `--session-id` (default `a2a-pi-agent`) and `--session-dir`; OpenClaw supports `--session-id`, `--agent-id`, and `--thinking` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`; default `low`); `dsh` supports `--model`, `--provider`, `--profile` (default `sdk`), `--dsh-home`, `--reasoning-effort`, `--max-tokens`, and `--startup-timeout` (`30`). `-h`, `--help`, and `-help` print usage. See [Quick Start](/docs/a2a-adapter/quick-start) for managed flags.
+Server options include `--cwd`, `--host` (default `127.0.0.1`), `--port` (`9000`), `--auth-token` (or `$A2A_AUTH_TOKEN`), `--push-notifications`, `--allow-private-push-urls`, `--expose-error-details`, `--timeout` (`600`), `--name` (`<Agent> (<folder>)`), `--description`, `--skill` (repeatable), `--log-level` (`warning`), `-q`/`--quiet`, `-v`/`--verbose`, `--debug`, and `--executable`. Pi also supports `--session-id` (default `a2a-pi-agent`) and `--session-dir`; omp supports `--model`, `--approval-mode` (`always-ask`, `always-ask-cached`, `write`, `yolo`), and `--session-dir`; OpenClaw supports `--session-id`, `--agent-id`, and `--thinking` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`; default `low`); `dsh` supports `--model`, `--provider`, `--profile` (default `sdk`), `--dsh-home`, `--reasoning-effort`, `--max-tokens`, and `--startup-timeout` (`30`). `-h`, `--help`, and `-help` print usage. See [Quick Start](/docs/a2a-adapter/quick-start) for managed flags.
 
 ## Environment variables
 
@@ -262,8 +263,9 @@ Server options include `--cwd`, `--host` (default `127.0.0.1`), `--port` (`9000`
 | `A2A_CODEX_SKIP_GIT_CHECK` | `CodexAdapter` | `1` or `true` adds `--skip-git-repo-check` |
 | `A2A_ANTIGRAVITY_SKIP_PERMISSIONS` | `AntigravityAdapter` | `1` or `true` adds `--dangerously-skip-permissions` |
 | `A2A_PI_COMMAND` | CLI | Pi command when `--executable` is not given, split like a shell command |
+| `A2A_OMP_COMMAND` | CLI | omp command when `--executable` is not given, split like a shell command |
 | `DEEPSEEK_API_KEY` | DeepSeek Harness SDK | DeepSeek API key; prefer it over the `api_key` argument |
 | `DSH_HOME` | DeepSeek Harness adapters | Session directory when `dsh_home` / `--dsh-home` is not given |
-| `XDG_STATE_HOME` | Claude Code, Codex, Antigravity, Pi, and DeepSeek Harness adapters | Base of the per-user state directory when set to an absolute path (default `~/.local/state`) |
+| `XDG_STATE_HOME` | Claude Code, Codex, Antigravity, Pi, omp, and DeepSeek Harness adapters | Base of the per-user state directory when set to an absolute path (default `~/.local/state`) |
 
 Use the permission and approval variables only in trusted, sandboxed environments.

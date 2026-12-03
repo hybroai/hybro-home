@@ -22,7 +22,9 @@ describe('A2A Adapter docs', () => {
       const text = read(file)
       for (const { name } of ADAPTERS.filter((a) => 'logo' in a)) {
         const short = name.replace(/ (Agent|CLI)$/, '')
-        assert.match(text, new RegExp(`\\b${short}\\b`), `${file} is missing ${short}`)
+        // Names can hold regex characters, as in "omp (oh-my-pi)", and end in one.
+        const escaped = short.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        assert.match(text, new RegExp(`(?<!\\w)${escaped}(?!\\w)`), `${file} is missing ${short}`)
       }
     }
   })

@@ -14,7 +14,7 @@ uv tool install a2a-adapter    # or: pipx install a2a-adapter
 
 Upgrade later with `uv tool upgrade a2a-adapter`. Avoid a system-wide `pip install`: the built-in `pip` on macOS runs Python 3.9, which is too old, and Homebrew and many Linux distributions block it (PEP 668).
 
-The adapter wraps the agent you already have; it does not install it. Install the underlying agent CLI (`claude`, `codex`, `agy`, `pi`, or `openclaw`) and complete its normal sign-in, for example by running `claude` once. If the agent is not on `PATH`, pass `--executable /path/to/agent`. DeepSeek Harness runs through its Python SDK instead; see [DeepSeek Harness](#deepseek-harness) below.
+The adapter wraps the agent you already have; it does not install it. Install the underlying agent CLI (`claude`, `codex`, `agy`, `pi`, `omp`, or `openclaw`) and complete its normal sign-in, for example by running `claude` once. If the agent is not on `PATH`, pass `--executable /path/to/agent`. DeepSeek Harness runs through its Python SDK instead; see [DeepSeek Harness](#deepseek-harness) below.
 
 ### 2. Start an A2A server
 
@@ -30,6 +30,7 @@ Equivalent examples:
 a2a-adapter codex --port 9011
 a2a-adapter pi --port 9012
 a2a-adapter antigravity --port 9014
+a2a-adapter omp --port 9015
 a2a-adapter openclaw --port 9008
 a2a-adapter dsh --port 9013
 ```
@@ -51,7 +52,7 @@ Common server options:
 | `--skill` | one skill from the card name and description | Agent Card skill as JSON (`id`, `name`, `description`, at least one entry in `tags`, optional `examples`); repeatable |
 | `--log-level` | `warning` | Uvicorn log level |
 | `-q` / `-v` / `--debug` | normal | Terminal output: startup card and errors only, full prompt and reply text, or raw A2A payloads too |
-| `--executable` | `claude`, `codex`, `agy`, `pi` (or `$A2A_PI_COMMAND`), `openclaw`; for `dsh`, the runtime bundled with the SDK | Underlying executable |
+| `--executable` | `claude`, `codex`, `agy`, `pi` (or `$A2A_PI_COMMAND`), `omp` (or `$A2A_OMP_COMMAND`), `openclaw`; for `dsh`, the runtime bundled with the SDK | Underlying executable |
 
 The CLI binds `127.0.0.1` by default, so only this machine can reach it. To accept connections from other machines, pass `--host 0.0.0.0` and require a token. Prefer the environment variable, since command-line arguments are visible in `ps`:
 
@@ -67,6 +68,9 @@ Agent-specific options:
 | --- | --- | --- |
 | `pi` | `--session-id` | `a2a-pi-agent` |
 | `pi` | `--session-dir` | `sessions` in the per-user state directory (see below) |
+| `omp` | `--model` | omp's own default (give it as `provider/id`) |
+| `omp` | `--approval-mode` | not set, so omp runs tools without asking; accepts `always-ask`, `always-ask-cached`, `write`, `yolo` |
+| `omp` | `--session-dir` | `sessions` in the per-user state directory |
 | `openclaw` | `--session-id` | generated |
 | `openclaw` | `--agent-id` | OpenClaw default |
 | `openclaw` | `--thinking` | `low` (one of `off`, `minimal`, `low`, `medium`, `high`, `xhigh`) |
@@ -76,7 +80,7 @@ Agent-specific options:
 | `dsh` | `--reasoning-effort`, `--max-tokens` | the SDK's defaults |
 | `dsh` | `--startup-timeout` | `30` seconds |
 
-Adapter-owned OpenClaw options stay before any separator:
+Adapter-owned OpenClaw and omp options stay before any separator:
 
 ```bash
 a2a-adapter openclaw --port 9008 --agent-id main --thinking high
@@ -95,6 +99,7 @@ The adapter owns protocol and session flags, and rejects them after `--`:
 | Pi | `--mode`, `--print`/`-p`, `--continue`/`-c`, `--resume`/`-r`, `--session`, `--session-id`, `--session-dir`, `--fork`, `--no-session` |
 | Codex | `--json`, `--output-last-message`/`-o`, `--ephemeral`, `--cd`/`-C`, and the `resume` and `review` subcommands |
 | Claude Code | `--print`/`-p`, `--output-format`, `--resume`, `--continue`/`-c`, `--session-id`, `--disallowedTools` |
+| omp | `--mode`, `--print`/`-p`, `--continue`/`-c`, `--resume`/`-r`, `--session`, `--session-id`, `--session-dir`, `--fork`, `--restore`, `--no-session`, `--goal`, `--export`, `--alias`, `--from-claude`, `--from-codex`, `--cwd`, `--model`, `--provider`, `--approval-mode`, `--max-time`, `--auto-approve`, `--yolo`, another `--`, and omp subcommands (use `--model`, `--approval-mode`, and `--session-dir` before `--`) |
 | Antigravity | `--print`/`--prompt`/`-p`, `--output-format`, `--input-format`, `--conversation`, `--continue`/`-c`, `--disable-slash-commands` |
 | OpenClaw | `--local`, `--message`/`-m`, `--message-file`, `--json`, `--session-id`, `--thinking`, `--agent` (use `--thinking` and `--agent-id` before `--`) |
 | DeepSeek Harness | takes no options after `--`; use the `dsh` options above |
@@ -129,11 +134,25 @@ Each A2A conversation gets its own durable dsh session under `--dsh-home`, so it
 
 The Antigravity CLI uses the credentials cached by an interactive `agy` login (run `agy` once to sign in), or its Gemini API key or ADC setup. Headless runs never stop to ask: agy's default headless mode runs shell commands and edits files in `--cwd` without asking, skips actions its permission policy does not allow, and skips the agent's questions to the user. Restrict tools in `~/.gemini/antigravity-cli/settings.json`, or pin a mode after `--`, for example `-- --mode plan`. agy takes the prompt as an argument, so prompts over about 128 KiB are rejected.
 
+### omp (oh-my-pi)
+
+omp runs as one long-lived `omp --mode rpc` process with one durable session, like Pi. Set up a model in omp before you start the server. Before serving it, know that:
+
+- omp runs tools without asking unless you pass `--approval-mode`. With an approval mode set, a tool call that needs approval is denied: the A2A client is not asked.
+- omp's own settings stay in effect. `providers.cacheWarming` defaults to `idle`, which sends small paid requests between turns to keep the provider's prompt cache warm; turn it off in omp's settings or with `-- --config <overlay.yml>`.
+- Messages that start with `/` run as omp slash commands from any A2A client, including `/new`, `/fork`, `/resume`, plugin installs, and model switches, and none of them go through `--approval-mode`. A command that switches sessions moves the server to that session.
+- Work omp keeps running after its reply, such as background jobs, belongs to the task until omp settles, within `--timeout`. If omp's last follow-up agent run after the reply ends in an error or is aborted, the task fails, even after the client got the reply.
+- A turn that ends with no text fails. A local slash command such as `/compact` may print nothing and still succeed.
+- A cancel sends one `abort`, and omp is killed with the background jobs it started if it has not settled within 10 seconds. Processes run by omp's daemon (`omp ps`) are not stopped, and jobs are left running if omp exits on its own.
+- `--model` wins over the model a resumed session recorded. Do not share a `--session-dir` between working directories.
+
+For an omp source checkout, set `A2A_OMP_COMMAND` the same way as `A2A_PI_COMMAND`.
+
 ### Configuring the agent
 
 The adapter runs the agent non-interactively (for example `claude -p` or `codex exec`), so there is no agent UI to change settings in. Configure it the same way you would without the adapter:
 
-- **The agent's own config files.** The adapter runs the agent as you, in the `--cwd` folder, so it reads your usual setup: `~/.claude/settings.json`, `CLAUDE.md`, and MCP servers for Claude Code; `~/.codex/config.toml` and `AGENTS.md` for Codex; `~/.gemini/antigravity-cli/settings.json` for the Antigravity CLI; Pi's settings and installed extensions. Claude Code, Codex, Antigravity, and OpenClaw start a fresh process for each request, so changes apply to the next request. Pi keeps one process running, so restart the server after changing Pi's config.
+- **The agent's own config files.** The adapter runs the agent as you, in the `--cwd` folder, so it reads your usual setup: `~/.claude/settings.json`, `CLAUDE.md`, and MCP servers for Claude Code; `~/.codex/config.toml` and `AGENTS.md` for Codex; `~/.gemini/antigravity-cli/settings.json` for the Antigravity CLI; Pi's and omp's settings and installed extensions. Claude Code, Codex, Antigravity, and OpenClaw start a fresh process for each request, so changes apply to the next request. Pi and omp keep one process running, so restart the server after changing their config.
 - **Native CLI flags after `--`.** Use these for settings that should apply only to this server, such as a different model or sandbox mode.
 
 Claude Code and Codex ask for approval before risky actions, and Antigravity skips actions its policy does not allow. Because no one is attached to answer, opt in explicitly when the agent should run unattended:
@@ -147,7 +166,7 @@ Claude Code and Codex ask for approval before risky actions, and Antigravity ski
 
 Use these only in trusted, sandboxed environments.
 
-Claude Code, Codex, Antigravity, and Pi keep session state per user, outside the project: under `$XDG_STATE_HOME/a2a-adapter/<agent>/<hash of --cwd>/`, or `~/.local/state/a2a-adapter/...` when `XDG_STATE_HOME` is unset. With Claude Code, Codex, and Antigravity, each A2A conversation (`contextId`) resumes the same agent session after the server restarts; requests without a `contextId` share one saved session. Pi keeps its single session (`--session-id`) for the working directory.
+Claude Code, Codex, Antigravity, Pi, and omp keep session state per user, outside the project: under `$XDG_STATE_HOME/a2a-adapter/<agent>/<hash of --cwd>/`, or `~/.local/state/a2a-adapter/...` when `XDG_STATE_HOME` is unset. With Claude Code, Codex, and Antigravity, each A2A conversation (`contextId`) resumes the same agent session after the server restarts; requests without a `contextId` share one saved session. Pi keeps its single session (`--session-id`) for the working directory, and omp reopens the newest session in its `--session-dir`.
 
 Versions up to 0.2.15 kept this state in `<cwd>/.a2a-adapter/`, which is no longer read. To keep existing Codex or Pi sessions, move the contents of `<cwd>/.a2a-adapter/<agent>/` into the new directory, which this command prints when run in the agent's working directory (replace `pi` with `codex` for Codex). Otherwise delete the old folder; old Claude Code entries were never reused.
 

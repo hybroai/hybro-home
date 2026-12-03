@@ -10,7 +10,7 @@ cd a2a-adapter
 pip install -r examples/requirements.txt
 ```
 
-`examples/requirements.txt` installs `a2a-adapter[all]` and `langchain-openai`, which the LangChain example uses. It pins an older release, which lacks `AntigravityAdapter` and binds `0.0.0.0` by default. Install the checkout itself so the examples match these docs:
+`examples/requirements.txt` installs `a2a-adapter[all]` and `langchain-openai`, which the LangChain example uses. It pins an older release, which lacks `AntigravityAdapter` and `OmpAdapter` and binds `0.0.0.0` by default. Install the checkout itself so the examples match these docs:
 
 ```bash
 pip install -e '.[all]'
@@ -34,6 +34,7 @@ a2a-adapter claude --port 9010
 a2a-adapter codex --port 9011
 a2a-adapter pi --port 9012
 a2a-adapter antigravity --port 9014
+a2a-adapter omp --port 9015
 a2a-adapter openclaw --port 9008
 a2a-adapter dsh --port 9013
 ```
@@ -48,6 +49,7 @@ Hermes is currently available through the Python SDK, not the thin CLI.
 | `codex_agent.py` | Codex | No | 9011 |
 | `antigravity_agent.py` | Antigravity CLI | Yes | 9014 |
 | `pi_agent.py` | Pi | Yes | 9012 |
+| `omp_agent.py` | omp (oh-my-pi) | Yes | 9015 |
 | `openclaw_agent.py` | OpenClaw | No | 9008 |
 | `deepseek_harness_agent.py` | DeepSeek Harness | Yes | 9010 |
 | `hermes_agent.py` | Hermes Agent | Yes | 9010 |
@@ -74,7 +76,7 @@ python examples/single_agent_client.py
 
 `single_agent_client.py` sends to `http://localhost:9000`; edit `agent_url` to test a server on another port.
 
-The Claude Code, Codex, Antigravity, Pi, and DeepSeek Harness examples take an optional project path:
+The Claude Code, Codex, Antigravity, Pi, omp, and DeepSeek Harness examples take an optional project path:
 
 ```bash
 python examples/claude_code_agent.py /path/to/project
@@ -112,6 +114,7 @@ serve_agent(adapter, port=9000)
 - **Codex:** install `@openai/codex` and sign in. `A2A_CODEX_BYPASS_APPROVALS=1` and `A2A_CODEX_SKIP_GIT_CHECK=1` are available for trusted sandboxes
 - **Antigravity CLI:** install `agy` and run it once to sign in. `A2A_ANTIGRAVITY_SKIP_PERMISSIONS=1` is available for trusted sandboxes
 - **Pi:** install Pi, or set `A2A_PI_COMMAND` (read by the CLI and `pi_agent.py`). `pi_agent.py` also reads `A2A_PI_SESSION_ID`
+- **omp (oh-my-pi):** install omp (or set `A2A_OMP_COMMAND`, read by the CLI and `omp_agent.py`) and set up a model in it
 - **Ollama:** start Ollama and pull the configured model
 - **DeepSeek Harness:** install the `[deepseek-harness]` extra and set `DEEPSEEK_API_KEY`. `deepseek_harness_agent.py` reads the model from `A2A_DSH_MODEL`
 - **Hermes:** put a Hermes Agent checkout on `PYTHONPATH` and run `hermes setup`

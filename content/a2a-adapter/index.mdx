@@ -28,14 +28,16 @@ a2a-adapter claude --port 9010
 a2a-adapter codex --port 9011
 a2a-adapter pi --port 9012
 a2a-adapter antigravity --port 9014
+a2a-adapter omp --port 9015
 a2a-adapter openclaw --port 9008
 a2a-adapter dsh --port 9013
 ```
 
-`dsh` serves DeepSeek Harness and needs the `[deepseek-harness]` extra; see [Quick Start](/docs/a2a-adapter/quick-start#deepseek-harness). Use `--cwd /path/to/project` to select another directory. Server options go before `--`; native agent options go after it:
+`dsh` serves DeepSeek Harness and needs the `[deepseek-harness]` extra; see [Quick Start](/docs/a2a-adapter/quick-start#deepseek-harness). Use `--cwd /path/to/project` to select another directory. Server options go before `--`; native agent options go after it. For omp, `--model` is a server option instead: put it before `--`, as `provider/id`:
 
 ```bash
 a2a-adapter pi --port 9012 -- --model <model> --thinking high
+a2a-adapter omp --port 9015 --model <provider>/<model> -- --thinking high
 a2a-adapter codex --port 9011 -- --model <model> --sandbox workspace-write
 a2a-adapter antigravity --port 9014 -- --model <model> --mode accept-edits
 ```
@@ -74,6 +76,7 @@ The legacy `/.well-known/agent.json` alias is also served.
 | Codex | `CodexAdapter` | No |
 | Antigravity CLI (`agy`) | `AntigravityAdapter` | Yes |
 | Pi | `PiAdapter` | Yes |
+| omp (oh-my-pi) | `OmpAdapter` | Yes |
 | OpenClaw | `OpenClawAdapter` | No |
 | DeepSeek Harness | `DeepSeekHarnessAdapter` | Yes |
 | DeepSeek Harness, headless CLI (stateless) | `DeepSeekHarnessHeadlessAdapter` | No |

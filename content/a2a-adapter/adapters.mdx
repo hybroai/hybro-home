@@ -1,6 +1,6 @@
 # Adapters
 
-The package supports CLI-backed coding agents, Python frameworks, local runtimes, webhooks, and custom callables. Claude Code, Codex, Antigravity, and Pi keep their session state in the per-user state directory, `$XDG_STATE_HOME/a2a-adapter/<agent>/<hash of working_dir>/` (`~/.local/state` when `XDG_STATE_HOME` is unset), outside your project. For exact constructor signatures, see the [source integrations](https://github.com/hybroai/a2a-adapter/tree/main/a2a_adapter/integrations).
+The package supports CLI-backed coding agents, Python frameworks, local runtimes, webhooks, and custom callables. Claude Code, Codex, Antigravity, Pi, and omp keep their session state in the per-user state directory, `$XDG_STATE_HOME/a2a-adapter/<agent>/<hash of working_dir>/` (`~/.local/state` when `XDG_STATE_HOME` is unset), outside your project. For exact constructor signatures, see the [source integrations](https://github.com/hybroai/a2a-adapter/tree/main/a2a_adapter/integrations).
 
 ## CLI-backed agents
 
@@ -22,6 +22,27 @@ serve_agent(adapter, port=9012)
 For the common case, use `a2a-adapter pi --port 9012`.
 
 Other options: `pi_command` (an argument list, default `["pi"]`), `cli_args`, `session_id` (default `a2a-pi-agent`), `session_dir` (default `sessions` in the state directory), `model_provider`, `timeout` (600 s), `startup_timeout` (30 s), `cancel_grace_timeout` (10 s), and `env_vars`. Pi starts on the first request and handles one turn at a time. With `enforce_single_context=True` (the default), the adapter binds to the first A2A `context_id` and rejects other contexts.
+
+### OmpAdapter
+
+Runs omp (oh-my-pi) the same way as Pi: one persistent `omp --mode rpc` process and one durable session, with streaming, context binding, and abort on cancel. Set up a model in omp first: without one, omp exits at startup and the first request fails.
+
+```python
+from a2a_adapter import OmpAdapter, serve_agent
+
+adapter = OmpAdapter(
+    working_dir="/path/to/project",
+    model="<provider>/<model>",
+    name="omp Agent",
+)
+serve_agent(adapter, port=9015)
+```
+
+For the common case, use `a2a-adapter omp --port 9015`.
+
+Other options: `omp_command` (an argument list, default `["omp"]`), `cli_args` (must not contain `--` or repeat the adapter's own flags; give the provider in `model` rather than `--provider`), `session_dir` (default `sessions` in the state directory; omp reopens the newest session there), `approval_mode`, `timeout` (600 s), `startup_timeout` (30 s), `cancel_grace_timeout` (10 s), `env_vars`, and `enforce_single_context` (default `True`, as for Pi). `model` wins over the model a resumed session recorded.
+
+omp runs tools without asking unless `approval_mode` is set; with it set, tools that need approval are denied, since the A2A client is not asked. Messages that start with `/` run as omp slash commands for any client, including session switches and plugin installs. omp's `providers.cacheWarming` setting (default `idle`) sends small paid requests between turns; turn it off in omp's settings or with `cli_args=["--config", "<overlay.yml>"]`. Work omp keeps running after its reply belongs to the task until omp settles, and the task fails if omp's last follow-up agent run after the reply ends in an error or is aborted. A turn with no text fails, though a local slash command such as `/compact` may print nothing and still succeed. A failed turn gives the client a generic error while omp's message goes to the server log. A cancel sends one `abort`, and omp is killed with its background jobs if it has not settled within `cancel_grace_timeout`.
 
 ### ClaudeCodeAdapter
 

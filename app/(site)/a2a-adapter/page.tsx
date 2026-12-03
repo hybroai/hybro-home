@@ -199,7 +199,8 @@ export default function A2AAdapterPage() {
               {PROMPT}a2a-adapter pi --port 9012{'\n'}
               {PROMPT}a2a-adapter openclaw --port 9008{'\n'}
               {PROMPT}a2a-adapter dsh --port 9013{'\n'}
-              {PROMPT}a2a-adapter antigravity --port 9014{'\n\n'}
+              {PROMPT}a2a-adapter antigravity --port 9014{'\n'}
+              {PROMPT}a2a-adapter omp --port 9015{'\n\n'}
               <span style={{ color: 'var(--dim)' }}># native agent options go after --</span>{'\n'}
               {PROMPT}a2a-adapter codex --port 9011 -- --sandbox workspace-write
             </CodeCard>
