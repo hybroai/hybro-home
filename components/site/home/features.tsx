@@ -7,27 +7,15 @@ import { AVATAR } from '../avatars'
 import { Avatar } from '../chrome'
 import { Mention } from '../mention'
 import { useTick } from '../use-tick'
-import { Topology } from './topology'
+import { AGENTS, MUTED, type Status, getApprovals } from './console-data'
+import { Icon, MessageDots, StatusLabel } from './console-ui'
+import { GroupMap } from './group-map'
 
 // With reduced motion every demo shows this tick: answers written, a session
 // waiting, and the approval card asking.
 const STATIC_TICK = 199
 
 const ANSWER = 'Day 1: Waikiki and Diamond Head at sunrise.\nDay 3: North Shore moves to Wednesday, rain on Thursday.'
-
-type Kind = 'working' | 'needs' | 'completed' | 'rejected'
-const STATUS: Record<Kind, { label: string; color: string }> = {
-  working: { label: 'Working', color: '#8C929C' },
-  needs: { label: 'Needs you', color: '#E3A23B' },
-  completed: { label: 'Completed', color: '#8C929C' },
-  rejected: { label: 'Rejected', color: '#8C929C' },
-}
-
-function StatusDot({ kind }: { kind: Kind }) {
-  if (kind === 'working') return <span className="spin app-spin app-spin-sm" />
-  if (kind === 'rejected') return <span className="app-dot" style={{ border: '1px dashed #7A808C' }} />
-  return <span className="app-dot" style={{ background: kind === 'needs' ? '#E3A23B' : '#4ADE80' }} />
-}
 
 function FeatureCard({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
@@ -72,82 +60,79 @@ function RoomDemo() {
   )
 }
 
-/** The session list, where one session turns into "Needs you". */
+/** The Sessions list, where one session turns into "Needs approval". */
 function SessionsDemo() {
   const ref = useRef<HTMLDivElement>(null)
   const { t } = useTick(ref, { staticTick: STATIC_TICK })
-  const bT = t % 140
-  const rows: { name: string; kind: Kind; requester: string }[] = [
-    { name: 'Flat sale, 12 Rue Oberkampf', kind: bT < 40 ? 'working' : 'needs', requester: "Buyer's agent" },
-    { name: 'Lisbon offsite weather', kind: 'completed', requester: 'Claude Code' },
-    { name: 'Q4 team trip itinerary', kind: 'working', requester: 'Ops assistant' },
-    { name: 'Supplier quote check', kind: 'completed', requester: 'Partner agent' },
-    { name: 'Invoice follow-up', kind: 'rejected', requester: 'Finance bot' },
+  const held = t % 140 >= 40
+  const rows: { title: string; client: string; status: Status; messages: Status[] }[] = [
+    { title: 'Release checkout v2.8.1', client: 'GitHub Actions', status: held ? 'approval' : 'running', messages: held ? ['completed', 'completed', 'completed', 'approval'] : ['completed', 'completed', 'running'] },
+    { title: 'Fix the login redirect loop', client: 'Claude Code', status: 'running', messages: ['completed', 'completed', 'running'] },
+    { title: 'Review pull request 482', client: 'Codex', status: 'completed', messages: ['completed', 'completed'] },
+    { title: 'Sync billing records', client: 'Billing worker', status: 'failed', messages: ['completed', 'failed'] },
+    { title: 'Write the onboarding guide', client: 'Claude Code', status: 'client', messages: ['completed', 'client'] },
   ]
   return (
-    <div ref={ref} className="feature-demo" style={{ overflow: 'hidden' }}>
-      {rows.map((row, i) => (
-        <div
-          key={row.name}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px',
-            borderTop: i ? '1px solid #1F2228' : 0,
-            background: row.kind === 'needs' ? 'rgba(227,162,59,0.10)' : 'transparent',
-          }}
-        >
-          <span style={{ flex: 1, minWidth: 0, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.name}</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6, width: 96, flexShrink: 0 }}>
-            <StatusDot kind={row.kind} />
-            <span style={{ fontSize: 12, color: STATUS[row.kind].color }}>{STATUS[row.kind].label}</span>
+    <div ref={ref} className="feature-demo cx" style={{ overflow: 'hidden', background: '#111317' }}>
+      <div className="cx-demo-head" style={{ borderBottom: 0 }}>
+        <span className="cx-title cx-title-sm">Sessions</span>
+        <span style={{ fontSize: 12, color: MUTED }}>Sort: Last activity</span>
+      </div>
+      {rows.map((row) => (
+        <div key={row.title} className="cx-demo-row" style={{ background: row.status === 'approval' ? 'rgba(227,162,59,0.07)' : 'transparent' }}>
+          <span className="cx-demo-title">
+            <span className="cx-ellipsis" style={{ color: '#F2F4F7' }}>{row.title}</span>
+            <span style={{ fontSize: 11.5, color: MUTED }}>{row.client}</span>
           </span>
-          <span className="hide-sm" style={{ width: 96, color: '#A8AEB8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.requester}</span>
+          <StatusLabel status={row.status} />
+          <span className="hide-sm"><MessageDots statuses={row.messages} /></span>
         </div>
       ))}
     </div>
   )
 }
 
-/** An approval request; the person approves and the agent replies. */
+/** A held message waits in Notifications; the person approves and Deploy Agent runs. */
+// The held deploy message, as the console's Sessions and Notifications show it.
+const HELD = getApprovals({ decisions: {}, answered: false })[0]
+
 function ApprovalDemo() {
   const ref = useRef<HTMLDivElement>(null)
   const { t } = useTick(ref, { staticTick: STATIC_TICK })
-  const cT = t % 160
+  const cT = t % 180
   const pressing = cT >= 60 && cT < 80
+  const approved = cT >= 80
+  const finished = cT >= 130
   return (
-    <div ref={ref} className="feature-demo" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {cT < 80 ? (
-        <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-            <span className="pulse app-dot" style={{ background: '#E3A23B' }} />
-            Document Agent needs your approval
-          </div>
-          <div style={{ color: '#C9CDD4' }}>Send the buyer the surveyed 68.4 m² instead of the listed 71 m²?</div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <span style={{ padding: '6px 14px', borderRadius: 8, background: '#5A1F1F', color: '#FFD6D6' }}>Reject</span>
-            <span
-              style={{
-                padding: '6px 14px', borderRadius: 8, fontWeight: 600, color: '#0A0B0D',
-                background: pressing ? '#7AD6E1' : '#3DBFCF',
-                boxShadow: pressing ? '0 0 0 4px rgba(61,191,207,0.3)' : 'none',
-              }}
-            >
-              Approve
-            </span>
-          </div>
-        </>
-      ) : (
-        <>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <span className="app-you">You</span>
-            <div><b>You</b> <span style={{ color: '#8C929C' }}>answered · 10:09</span><div style={{ color: '#A8AEB8' }}>Approved</div></div>
-          </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <Avatar src={AVATAR.doc} size={26} radius={13} />
-            <div><b>Document Agent</b> <span style={{ color: '#8C929C' }}>replied · 10:09</span><div style={{ color: '#A8AEB8' }}>The surveyed floor area is 68.4 m², per the Carrez certificate.</div></div>
-          </div>
-        </>
-      )}
-      <div style={{ height: 16 }} />
+    <div ref={ref} className="feature-demo cx" style={{ overflow: 'hidden', background: '#111317' }}>
+      <div className="cx-demo-head">
+        <span style={{ fontWeight: 500, color: '#F2F4F7' }}>Notifications</span>
+        <span className="cx-count">{approved ? 2 : 3}</span>
+      </div>
+      <div style={{ padding: '14px 16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="cx-section">Approvals</div>
+        <div className="cx-card cx-stack">
+          <div className="cx-row-between"><span style={{ fontWeight: 500, color: '#F2F4F7' }}>{HELD.title}</span><span className="cx-small">{HELD.client} · {HELD.ago}</span></div>
+          {approved ? (
+            <>
+              <span className="cx-st" style={{ color: MUTED }}><Icon d="M20 6 9 17l-5-5" size={13} />You approved this message</span>
+              <span className="cx-who">
+                <Avatar src={AGENTS.deploy.img} size={18} radius={5} />
+                <StatusLabel status={finished ? 'completed' : 'running'} note={finished ? 'Deployed checkout v2.8.1 to production' : 'Deploy Agent is working…'} />
+              </span>
+            </>
+          ) : (
+            <>
+              <div className="cx-who" style={{ color: '#E3A23B' }}><Avatar src={AGENTS.deploy.img} size={18} radius={5} />Send this message to Deploy Agent?</div>
+              <div className="cx-quote">{HELD.messages[HELD.messages.length - 1].text}</div>
+              <div className="cx-actions">
+                <span className="cx-refuse">Refuse</span>
+                <span className="cx-pri" style={pressing ? { background: '#7AD6E1', boxShadow: '0 0 0 4px rgba(61,191,207,0.3)' } : undefined}>Approve</span>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -183,14 +168,14 @@ export function Features() {
         <FeatureCard title="Many agents, one message" text="Mention the agents you need. Hybro hands each its part and brings their answers together.">
           <RoomDemo />
         </FeatureCard>
-        <FeatureCard title="Other agents can work with yours" text="Clients and their agents reach yours through sessions. The ones that need you stand out.">
+        <FeatureCard title="Other agents can work with yours" text="Clients send work to your agents. Every message lands in Sessions, and the ones that need you stand out.">
           <SessionsDemo />
         </FeatureCard>
-        <FeatureCard title="Agents propose. You decide." text="When something matters, the agent stops and asks. The work waits until you approve or reject.">
+        <FeatureCard title="Agents propose. You decide." text="Your rules hold the messages that matter, and agents ask when they need you. Both wait in Notifications until you decide.">
           <ApprovalDemo />
         </FeatureCard>
-        <FeatureCard title="See how your agents connect" text="The topology maps every agent and the subnets they share, so you can see who works with whom at a glance.">
-          <Topology />
+        <FeatureCard title="Put your agents in groups" text="Group agents by team, like Engineering or Finance. A client or a chat can use a whole group at once.">
+          <GroupMap />
         </FeatureCard>
       </div>
       <div className="home-card" style={{ marginTop: 20, padding: 30, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '28px 40px', alignItems: 'center' }}>

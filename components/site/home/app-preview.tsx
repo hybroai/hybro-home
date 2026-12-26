@@ -1,774 +1,620 @@
 'use client'
 
-import { type CSSProperties, type ReactNode, useState } from 'react'
-import { HybroMark, HybroWordmark } from '../icons'
+import Link from 'next/link'
+import { Fragment, type ReactNode, type RefObject, useRef, useState } from 'react'
+import { AVATAR } from '../avatars'
+import { Avatar } from '../chrome'
+import { HybroWordmark } from '../icons'
 import { Mention } from '../mention'
 import { useCopy } from '../use-tick'
 import {
-  APP,
-  CHAT_STATE,
-  type Chat,
-  type ChatAnswer,
-  type ChatStatus,
+  AGENTS,
+  agentLastUsed,
+  newestSession,
+  API_ENDPOINTS,
+  CLIENTS,
+  clientLastUsed,
+  CLIENT_STATUS,
+  type ConsoleState,
   type Decision,
-  GRAPH,
-  GRAPH_H,
-  GRAPH_W,
-  MCP_SNIPPETS,
-  MCP_URL,
-  type McpTab,
-  NET_AGENTS,
-  SESSION_STATUS,
-  SUBNETS,
-  type SessionKind,
-  getChats,
+  GROUPS,
+  GROUP_MAP,
+  type HeldId,
+  ICON,
+  MCP_TOOLS,
+  MUTED,
+  OVERVIEW,
+  PROGRAMS,
+  type ProgramKey,
+  RELEASE_NOTES,
+  RELEASE_NOTES_TITLE,
+  RELEASE_QUESTION,
+  type RuleKey,
+  STATUS,
+  getApprovals,
+  getDecided,
+  getRules,
   getSessions,
-} from './app-data'
+  groupsOf,
+  isOffline,
+  messageNote,
+  notificationCount,
+} from './console-data'
+import { Icon, MessageDots, StatusLabel } from './console-ui'
 
-type View = 'overview' | 'network' | 'sessions' | 'chats' | 'connect' | 'settings'
+type View = 'overview' | 'sessions' | 'chat' | 'agents' | 'groups' | 'clients' | 'connect' | 'rules' | 'provider'
+type ChatId = 'oahu' | 'notes'
 
-const VIEWS: { key: View; label: string }[] = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'network', label: 'Network' },
-  { key: 'chats', label: 'Chats' },
-  { key: 'sessions', label: 'Inbox' },
-  { key: 'connect', label: 'Access' },
-  { key: 'settings', label: 'Settings' },
+const MOBILE_VIEWS: [View, string][] = [
+  ['overview', 'Overview'], ['sessions', 'Sessions'], ['chat', 'Chat'], ['agents', 'Agents'], ['groups', 'Groups'],
+  ['clients', 'Clients'], ['connect', 'Connect'], ['rules', 'Rules'], ['provider', 'Settings'],
 ]
 
-// Sidebar icons and their colors, as in the app's navigation.
-const NAV_ICON: Record<View, ReactNode> = {
-  overview: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(240 60% 75%)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" />
-    </svg>
-  ),
-  network: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(180 100% 70%)" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" />
-    </svg>
-  ),
-  sessions: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(142 70% 65%)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z" />
-    </svg>
-  ),
-  chats: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(142 70% 65%)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z" /><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1" />
-    </svg>
-  ),
-  connect: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(270 80% 70%)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z" />
-    </svg>
-  ),
-  settings: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6AA8FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" />
-    </svg>
-  ),
-}
+const CHAT_TITLES: Record<ChatId, string> = { oahu: 'Oahu trip for four', notes: RELEASE_NOTES_TITLE }
 
-function ChipIcon({ size }: { size: number }) {
+function NavSvg({ children, size = 16 }: { children: ReactNode; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none' }}>
-      <rect x="5" y="5" width="14" height="14" rx="2" /><rect x="9" y="9" width="6" height="6" rx="1" /><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" />
-    </svg>
-  )
-}
-
-const cardBox: CSSProperties = { borderRadius: 12, border: `1px solid ${APP.border}`, background: APP.card, overflow: 'hidden' }
-const ellipsis: CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
-
-function Img({ src, size, radius, style }: { src: string; size: number; radius: number; style?: CSSProperties }) {
-  // eslint-disable-next-line @next/next/no-img-element -- small static avatars
-  return <img src={src} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: radius, flexShrink: 0, ...style }} />
-}
-
-function Badge() {
-  return <span className="app-badge">1</span>
-}
-
-/** Status dot: a spinner while running, amber when someone is needed. */
-function ChatDot({ status }: { status: ChatStatus }) {
-  if (status === 'running') return <span className="spin app-spin" style={{ borderTopColor: APP.primary }} />
-  if (status === 'needs') return <span className="app-dot" style={{ background: APP.warning }} />
-  return null
-}
-
-function SessionDot({ kind }: { kind: SessionKind }) {
-  if (kind === 'working') return <span className="spin app-spin app-spin-sm" />
-  if (kind === 'rejected') return <span className="app-dot" style={{ border: '1px dashed #7A808C' }} />
-  return <span className="app-dot" style={{ background: kind === 'needs' ? '#E3A23B' : '#4ADE80' }} />
-}
-
-function SessionStatus({ kind }: { kind: SessionKind }) {
-  const st = SESSION_STATUS[kind]
-  return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: st.color, whiteSpace: 'nowrap' }}>
-      <SessionDot kind={kind} />
-      {st.label}
-    </span>
-  )
-}
-
-function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} className="app-link">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {children}
-    </button>
+    </svg>
   )
 }
 
-function SectionTitle({ title, action }: { title: string; action?: ReactNode }) {
+const NAV_ICON = {
+  overview: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  sessions: <><path d="m12 3 9 4.5-9 4.5-9-4.5z" /><path d="m3 12 9 4.5 9-4.5" /><path d="m3 16.5 9 4.5 9-4.5" /></>,
+  chat: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z" />,
+  agents: <><rect x="4" y="8" width="16" height="12" rx="2" /><path d="M12 8V4H8M2 14h2M20 14h2M9 13v2M15 13v2" /></>,
+  groups: <><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0M16 3.1a4 4 0 0 1 0 7.8M22 21a7 7 0 0 0-5-6.7" /></>,
+  clients: <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z" />,
+  connect: <path d="m4 17 6-6-6-6M12 19h8" />,
+  rules: <path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z" />,
+  settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" /></>,
+  provider: <><rect x="5" y="5" width="14" height="14" rx="2" /><rect x="9" y="9" width="6" height="6" rx="1" /><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" /></>,
+  docs: <path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />,
+  plus: <path d="M5 12h14M12 5v14" />,
+}
+
+const CHEVRON = 'm9 18 6-6-6-6'
+const CLOSE = 'M18 6 6 18M6 6l12 12'
+const DOWN = 'm6 9 6 6 6-6'
+
+function Page({ title, lead, action, children }: { title: string; lead: string; action?: string; children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-      <span style={{ fontSize: 14, fontWeight: 600 }}>{title}</span>
-      {action}
+    <div className="cx-page">
+      <div className="cx-head">
+        <div>
+          <div className="cx-title">{title}</div>
+          <p className="cx-lead">{lead}</p>
+        </div>
+        {action && <span className="cx-pri">+ {action}</span>}
+      </div>
+      {children}
     </div>
   )
 }
 
-const circlePath = (x: number, y: number, r: number) => `M${(x - r).toFixed(1)},${y.toFixed(1)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`
-const MINI = {
-  edges: GRAPH.links.map(([i, j]) => `M${GRAPH.nodes[i].x.toFixed(1)},${GRAPH.nodes[i].y.toFixed(1)}L${GRAPH.nodes[j].x.toFixed(1)},${GRAPH.nodes[j].y.toFixed(1)}`).join(''),
-  subnets: GRAPH.nodes.filter((n) => n.kind === 'subnet').map((n) => circlePath(n.x, n.y, 9)).join(''),
-  online: GRAPH.nodes.filter((n) => n.kind === 'agent' && !n.item.offline).map((n) => circlePath(n.x, n.y, 7)).join(''),
-  offline: GRAPH.nodes.filter((n) => n.kind === 'agent' && n.item.offline).map((n) => circlePath(n.x, n.y, 7)).join(''),
+function Table({ cols, head, children }: { cols: string; head: string[]; children: ReactNode }) {
+  return (
+    <div className="cx-table" style={{ ['--cx-cols' as string]: cols }}>
+      <div className="cx-tr cx-th">{head.map((h) => <span key={h}>{h}</span>)}</div>
+      {children}
+    </div>
+  )
 }
-const MOST_CALLED = NET_AGENTS.slice().sort((a, b) => b.calls - a.calls).slice(0, 3)
 
-/** A clickable mock of the Hybro app: Overview, Network, Chats, Inbox, Access and Settings. */
+function Panel({ label, title, sub, onClose, headRef, children }: { label: string; title: ReactNode; sub: ReactNode; onClose: () => void; headRef: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+  return (
+    <section className="cx-panel" aria-label={label}>
+      <div className="cx-ph">
+        <div ref={headRef} tabIndex={-1} style={{ minWidth: 0, outline: 'none' }}>
+          <div className="cx-ellipsis" style={{ fontWeight: 500, color: '#F2F4F7' }}>{title}</div>
+          <div style={{ marginTop: 2, fontSize: 12, color: MUTED }}>{sub}</div>
+        </div>
+        <button type="button" className="cx-x" onClick={onClose} aria-label="Close"><Icon d={CLOSE} size={15} /></button>
+      </div>
+      <div className="cx-pb">{children}</div>
+    </section>
+  )
+}
+
+function Switch({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
+  return <button type="button" className="cx-switch" role="switch" aria-checked={on} aria-label={label} onClick={onToggle} />
+}
+
+// The form goes away once sent, so focus moves to `after`: the chat's question card or the panel heading.
+function AnswerBox({ value, onChange, onSend, after }: { value: string; onChange: (v: string) => void; onSend: () => void; after: RefObject<HTMLElement | null> }) {
+  return (
+    <form className="cx-answer" onSubmit={(e) => { e.preventDefault(); if (!value.trim()) return; onSend(); after.current?.focus() }}>
+      <input className="cx-input" placeholder="Type your answer…" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Your answer" />
+      <button type="submit" className="cx-pri" disabled={!value.trim()}>Send</button>
+    </form>
+  )
+}
+
+/** A clickable mock of the Hybro console: Overview, Sessions, Chat, Agents, Groups, Clients, Connect, Rules and Settings. */
 export function AppPreview() {
   const [view, setView] = useState<View>('overview')
-  const [chatIndex, setChatIndex] = useState(0)
-  const [sessionIndex, setSessionIndex] = useState(-1)
-  const [decision, setDecision] = useState<Decision>('')
-  const [chatAnswer, setChatAnswer] = useState<ChatAnswer>('')
-  const [historyOpen, setHistoryOpen] = useState(true)
+  const [chat, setChat] = useState<ChatId>('oahu')
+  // The side panel: '' for none, 'notifications', or the id of the session it shows.
+  const [panel, setPanel] = useState('')
+  // Approve and Refuse remove the button that has focus, so focus moves to the panel heading.
+  const panelHead = useRef<HTMLDivElement>(null)
+  const questionCard = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<ConsoleState>({ decisions: {}, answered: false })
+  const [answerText, setAnswerText] = useState('')
   const [responsesOpen, setResponsesOpen] = useState(true)
-  const [netMode, setNetMode] = useState<'topology' | 'structure'>('topology')
-  const [node, setNode] = useState(-1)
-  const [mcpTab, setMcpTab] = useState<McpTab>('claude')
+  const [mapView, setMapView] = useState(true)
+  const [program, setProgram] = useState<ProgramKey>('claude')
+  const [rules, setRules] = useState<Record<RuleKey, boolean>>({ billing: false, deploy: true, echo: true })
+  const [tokenOn, setTokenOn] = useState(true)
+  const addressCopy = useCopy()
+  const snippetCopy = useCopy()
 
-  const chats = getChats(chatAnswer)
-  const sessions = getSessions(decision)
+  const sessions = getSessions(state)
+  const approvals = getApprovals(state)
+  const count = notificationCount(state)
 
-  const go = (next: View) => {
+  const go = (next: View, nextChat?: ChatId) => {
     setView(next)
-    if (next === 'sessions') setSessionIndex(-1)
+    setPanel('')
+    if (nextChat) setChat(nextChat)
   }
-  const openChat = (i: number) => {
-    setView('chats')
-    setChatIndex(i)
-    setResponsesOpen(true)
+  const decide = (id: HeldId, d: Decision) => {
+    setState((s) => ({ ...s, decisions: { ...s.decisions, [id]: d } }))
+    panelHead.current?.focus()
   }
-  const openSession = (i: number) => {
-    setView('sessions')
-    setSessionIndex(i)
-  }
+  const answer = () => setState((s) => ({ ...s, answered: true }))
 
-  const historyRow = (i: number) => {
-    const on = view === 'chats' && chatIndex === i
-    return (
-      <button key={i} type="button" onClick={() => openChat(i)} className={`app-history-row${on ? ' on' : ''}`} aria-current={on || undefined}>
-        <span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{chats[i].title}</span>
-        <ChatDot status={chats[i].status} />
+  const navButton = (key: View, label: string, icon: ReactNode, size = 16) => (
+    <button type="button" className="cx-nav" onClick={() => go(key)} aria-current={view === key ? 'page' : undefined}>
+      <NavSvg size={size}>{icon}</NavSvg>
+      {label}
+    </button>
+  )
+  const parent = (label: string, icon: ReactNode, open: boolean, onPick: () => void, children: ReactNode) => (
+    <>
+      <button type="button" className="cx-nav" onClick={onPick}>
+        <NavSvg>{icon}</NavSvg>
+        {label}
+        <span className="cx-chev" style={{ transform: open ? 'rotate(90deg)' : undefined }}><Icon d={CHEVRON} /></span>
       </button>
-    )
-  }
+      {open && <div className="cx-sub">{children}</div>}
+    </>
+  )
 
   let body: ReactNode
   if (view === 'overview') {
-    const tiles = [
-      { label: 'Chats', value: String(chats.length), color: 'hsl(142 70% 65%)', detail: chatAnswer ? '1 running' : '1 need input', warn: !chatAnswer, pick: () => openChat(chatAnswer ? 3 : 4) },
-      { label: 'Inbox', value: '5', color: 'hsl(142 70% 65%)', detail: decision ? 'Open' : '1 need you', warn: !decision, pick: () => go('sessions') },
-      { label: 'Agents', value: String(NET_AGENTS.length), color: 'hsl(180 100% 70%)', detail: '1 offline', warn: false, pick: () => go('network') },
-      { label: 'MCP gateway', value: 'Ready', color: 'hsl(270 80% 70%)', detail: 'localhost:3000', warn: false, pick: () => go('connect') },
-    ]
+    const maxBar = Math.max(...OVERVIEW.bars.map((b) => b.total))
     body = (
-      <div className="app-overview" style={{ flex: 1, minHeight: 0, padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.01em' }}>Overview</div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" onClick={() => go('network')} className="app-btn">+ Add agent</button>
-            <button type="button" onClick={() => openChat(0)} className="app-btn app-btn-primary">New chat</button>
-          </div>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
-          {tiles.map((tile) => (
-            <button key={tile.label} type="button" onClick={tile.pick} className="app-tile">
-              <span style={{ fontSize: 11.5, color: APP.mutedFg }}>{tile.label}</span>
-              <span style={{ fontSize: 21, fontWeight: 600, lineHeight: 1.25, color: tile.color }}>{tile.value}</span>
-              <span style={{ fontSize: 11.5, color: tile.warn ? APP.warning : APP.mutedFg, fontWeight: tile.warn ? 500 : 400 }}>{tile.detail}</span>
+      <Page title="Overview" lead="What your agents did in the last 30 days.">
+        <div className="cx-cards">
+          {OVERVIEW.cards.map((c) => (
+            <button key={c.label} type="button" className="cx-card cx-press" onClick={() => go(c.view)}>
+              <span className="cx-card-label">{c.label}</span>
+              <span className="cx-card-value">{c.value}</span>
+              <span className="cx-card-label">{c.sub}</span>
             </button>
           ))}
         </div>
-        <div className="app-overview-cols">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0 }}>
-            <SectionTitle title="Recent chats" action={<LinkButton onClick={() => openChat(0)}>All chats ›</LinkButton>} />
-            <div style={cardBox}>
-              {[3, 4, 0].map((i, k) => {
-                const st = CHAT_STATE[chats[i].status]
-                return (
-                  <button key={i} type="button" onClick={() => openChat(i)} className="app-list-row">
-                    <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.35 }}>
-                      <span style={{ fontWeight: 500, ...ellipsis }}>{chats[i].title}</span>
-                      <span style={{ fontSize: 11.5, color: APP.mutedFg }}>{['now', '4m ago', '18m ago'][k]}</span>
-                    </span>
-                    {st.label && (
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: st.color }}>
-                        <ChatDot status={chats[i].status} />
-                        {st.label}
-                      </span>
-                    )}
-                    <span style={{ color: '#7A808C' }}>›</span>
-                  </button>
-                )
-              })}
-            </div>
-            <SectionTitle title="Inbox" action={<LinkButton onClick={() => go('sessions')}>Open inbox ›</LinkButton>} />
-            <div style={cardBox}>
-              {sessions.slice(0, 3).map((s, i) => (
-                <button key={s.name} type="button" onClick={() => openSession(i)} className="app-list-row">
-                  <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.35 }}>
-                    <span style={{ fontWeight: 500, ...ellipsis }}>{s.name}</span>
-                    <span style={{ fontSize: 11.5, color: APP.mutedFg, ...ellipsis }}>{`${s.requester} · ${s.agents} · ${s.updated}`}</span>
-                  </span>
-                  <SessionStatus kind={s.kind} />
-                  <span style={{ color: '#7A808C' }}>›</span>
-                </button>
-              ))}
-            </div>
+        <div className="cx-card" style={{ marginTop: 12 }}>
+          <div className="cx-chart-head">
+            <span style={{ fontWeight: 500, color: '#E3E6EB' }}>Sessions over time</span>
+            <span className="cx-legend"><span><i style={{ background: '#3DBFCF' }} />Sessions</span><span><i style={{ background: '#F87171' }} />Failed</span></span>
           </div>
-          <div className="hide-sm" style={{ flexDirection: 'column', gap: 8, minHeight: 0, display: 'flex' }}>
-            <SectionTitle title="Network" action={<LinkButton onClick={() => go('network')}>Open network ›</LinkButton>} />
-            <button type="button" onClick={() => go('network')} aria-label="Open network" style={{ ...cardBox, padding: 8, cursor: 'pointer' }}>
-              <svg viewBox={`0 0 ${GRAPH_W} ${GRAPH_H}`} style={{ width: '100%', height: 120, display: 'block' }} aria-hidden="true">
-                <path d={MINI.edges} stroke={APP.edge} strokeWidth="2" fill="none" />
-                <path d={MINI.subnets} fill={APP.primary} />
-                <path d={MINI.online} fill={APP.agent} />
-                <path d={MINI.offline} fill="none" stroke="hsl(215 12% 45%)" strokeWidth="2.5" strokeDasharray="3 3" />
-              </svg>
-            </button>
-            <SectionTitle title="Most-called agents" />
-            <div style={cardBox}>
-              {MOST_CALLED.map((a, i) => (
-                <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderTop: i ? `1px solid ${APP.border}` : 0 }}>
-                  <Img src={a.img} size={26} radius={8} />
-                  <span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{a.name}</span>
-                  <span style={{ fontSize: 12, color: APP.mutedFg }}>{a.calls} calls</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  } else if (view === 'network') {
-    body = <NetworkView mode={netMode} setMode={setNetMode} node={node} setNode={setNode} />
-  } else if (view === 'sessions') {
-    const selected = sessionIndex >= 0 ? sessions[sessionIndex] : null
-    body = (
-      <div className="app-pane" style={{ flex: 1, overflow: 'hidden', padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {!selected ? (
-          <>
-            <div style={{ fontSize: 20, fontWeight: 600 }}>Inbox</div>
-            <div style={{ border: '1px solid #2A2E35', borderRadius: 8, padding: '7px 12px', color: '#5A606B' }}>Find a session, requester, agent, or ID</div>
-            <div style={{ border: '1px solid #24272E', borderRadius: 12, overflow: 'hidden' }}>
-              <div className="app-session-cols" style={{ padding: '8px 14px', background: '#15171C', fontSize: 12, color: '#8C929C' }}>
-                <span>Name</span><span>Status</span><span>Requester</span><span>Updated</span>
-              </div>
-              {sessions.map((s, i) => (
-                <button
-                  key={s.name}
-                  type="button"
-                  onClick={() => setSessionIndex(i)}
-                  className="app-session-cols app-session-row"
-                  style={{ background: s.kind === 'needs' ? 'rgba(227,162,59,0.08)' : 'transparent' }}
-                >
-                  <span style={{ fontWeight: 600, ...ellipsis }}>{s.name}</span>
-                  <SessionStatus kind={s.kind} />
-                  <span style={{ color: '#A8AEB8', ...ellipsis }}>{s.requester}</span>
-                  <span className="mono" style={{ fontSize: 12, color: '#7A808C' }}>{s.updated}</span>
-                </button>
-              ))}
-            </div>
-            <div style={{ fontSize: 12, color: '#7A808C' }}>Click a session to open it.</div>
-          </>
-        ) : (
-          <>
-            <button type="button" onClick={() => setSessionIndex(-1)} className="app-link" style={{ alignSelf: 'flex-start', padding: 0, fontSize: 12.5, color: '#A8AEB8' }}>
-              ← Inbox
-            </button>
-            <div className="app-session-detail">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div style={{ fontSize: 18, fontWeight: 600 }}>{selected.name}</div>
-                {selected.entries.map((e, i) => (
-                  <div key={i} style={{ display: 'flex', gap: 10 }}>
-                    {e.img ? <Img src={e.img} size={26} radius={13} /> : <span className="app-you">You</span>}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      <div>
-                        <b>{e.who}</b> <span style={{ color: e.actionColor }}>{e.action}</span> <span style={{ color: '#7A808C' }}>· {e.time}</span>
-                      </div>
-                      <div style={{ color: '#A8AEB8' }}>{e.body}</div>
-                    </div>
-                  </div>
-                ))}
-                {sessionIndex === 0 && !decision && (
-                  <AskCard
-                    title="Document Agent needs your approval"
-                    text="The listing says 71 m², the Carrez survey says 68.4 m². Send the buyer the surveyed 68.4 m²?"
-                    no={{ label: 'Reject', onClick: () => setDecision('rejected'), danger: true }}
-                    yes={{ label: 'Approve', onClick: () => setDecision('approved') }}
-                  />
-                )}
-              </div>
-              <div className="app-session-side">
-                <div style={{ fontWeight: 600, fontSize: 13 }}>Details</div>
-                <div><div style={{ color: '#7A808C' }}>Status</div><div style={{ color: SESSION_STATUS[selected.kind].color }}>{SESSION_STATUS[selected.kind].label}</div></div>
-                <div><div style={{ color: '#7A808C' }}>Requester</div><div>{selected.requester}</div></div>
-                <div><div style={{ color: '#7A808C' }}>Agents</div><div>{selected.agents}</div></div>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    )
-  } else if (view === 'chats') {
-    body = (
-      <ChatView
-        chat={chats[chatIndex]}
-        hitl={chatIndex === 4 && !chatAnswer}
-        onAnswer={setChatAnswer}
-        responsesOpen={responsesOpen}
-        toggleResponses={() => setResponsesOpen((open) => !open)}
-      />
-    )
-  } else if (view === 'connect') {
-    body = <ConnectView tab={mcpTab} setTab={setMcpTab} />
-  } else {
-    body = <SettingsView />
-  }
-
-  return (
-    <figure className="app-window">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderBottom: '1px solid #1F2228', background: '#15171C' }}>
-        {['#FF5F57', '#FEBC2E', '#28C840'].map((c) => <span key={c} style={{ width: 11, height: 11, borderRadius: '50%', background: c }} />)}
-      </div>
-
-      {/* Small screens: a row of chips replaces the sidebar. */}
-      <div className="show-sm app-chips" role="tablist" aria-label="App views">
-        {VIEWS.map((v) => (
-          <button key={v.key} type="button" role="tab" aria-selected={view === v.key} onClick={() => go(v.key)} className="chip-btn">
-            {v.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="app-body">
-        <aside className="hide-sm app-sidebar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px 14px' }}>
-            <HybroMark size={22} />
-            <HybroWordmark size={18} />
-          </div>
-          {VIEWS.map((v) => {
-            const badge = (v.key === 'sessions' && !decision) || (v.key === 'chats' && !chatAnswer)
-            return (
-              <button
-                key={v.key}
-                type="button"
-                onClick={() => go(v.key)}
-                className={`side-btn${view === v.key ? ' on' : ''}`}
-                aria-current={view === v.key || undefined}
-              >
-                {NAV_ICON[v.key]}
-                <span style={{ flex: 1 }}>{v.label}</span>
-                {badge && <Badge />}
-              </button>
-            )
-          })}
-          <button type="button" onClick={() => setHistoryOpen((open) => !open)} className="side-btn" aria-expanded={historyOpen} style={{ marginTop: 14, justifyContent: 'space-between', fontWeight: 500 }}>
-            History
-            <span style={{ display: 'flex', transition: 'transform 0.15s', transform: `rotate(${historyOpen ? 90 : 0}deg)` }}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-            </span>
-          </button>
-          {historyOpen && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, overflow: 'hidden' }}>
-              <div className="app-history-label">Pinned</div>
-              {historyRow(0)}
-              <div className="app-history-label" style={{ paddingTop: 8 }}>Recent</div>
-              {[3, 4, 1].map(historyRow)}
-            </div>
-          )}
-          <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderTop: '1px solid #1F2228', fontSize: 13 }}>
-            <HybroMark size={26} />
-            <span style={{ color: '#E3E6EB', fontWeight: 600 }}>HYBRO</span>
-          </div>
-        </aside>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', textAlign: 'left', fontSize: 13.5 }}>{body}</div>
-      </div>
-    </figure>
-  )
-}
-
-type Choice = { label: string; onClick: () => void; danger?: boolean }
-
-/** The human-in-the-loop card: an amber pulse, the question, and two choices. */
-function AskCard({ title, text, no, yes }: { title: string; text: string; no: Choice; yes: Choice }) {
-  return (
-    <div style={{ border: '1px solid #2A2E35', borderRadius: 12, background: '#16181D', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-        <span className="pulse app-dot" style={{ background: '#E3A23B' }} />
-        {title}
-      </div>
-      <div>{text}</div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <button type="button" onClick={no.onClick} className={no.danger ? 'app-btn app-btn-danger' : 'app-btn app-btn-outline'}>{no.label}</button>
-        <button type="button" onClick={yes.onClick} className="app-btn app-btn-accent">{yes.label}</button>
-      </div>
-    </div>
-  )
-}
-
-function ChatView({
-  chat,
-  hitl,
-  onAnswer,
-  responsesOpen,
-  toggleResponses,
-}: {
-  chat: Chat
-  hitl: boolean
-  onAnswer: (answer: ChatAnswer) => void
-  responsesOpen: boolean
-  toggleResponses: () => void
-}) {
-  const st = CHAT_STATE[chat.status]
-  const responses = chat.responses.map((r) => {
-    const finished = chat.status === 'done' || r.done
-    return {
-      ...r,
-      label: finished ? 'Completed' : chat.status === 'needs' ? 'Needs input' : 'Running',
-      color: finished ? '#4ADE80' : chat.status === 'needs' ? APP.warning : APP.primary,
-      finished,
-    }
-  })
-  const doneCount = responses.filter((r) => r.finished).length
-  const summary = doneCount === responses.length ? 'all done' : `${doneCount} done · ${responses.length - doneCount} working`
-
-  return (
-    <>
-      <div className="app-pane" style={{ flex: 1, minHeight: 0, overflow: 'hidden', padding: '18px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ background: '#1E2127', border: '1px solid #2A2E35', borderRadius: 12, padding: '10px 14px' }}>
-          {chat.agents.map((a) => (
-            <span key={a.name} style={{ marginRight: 6 }}><Mention name={a.name} img={a.img} /></span>
-          ))}
-          {chat.prompt}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-          <span className="app-dot" style={{ background: st.color }} />
-          <span style={{ color: '#E3E6EB' }}>{st.state}</span>
-          <span className="mono" style={{ color: '#7A808C' }}>{chat.time}</span>
-        </div>
-        {chat.answer && <div style={{ color: '#E3E6EB', lineHeight: 1.65, whiteSpace: 'pre-line' }}>{chat.answer}</div>}
-        {hitl && (
-          <AskCard
-            title="Support Agent needs your input"
-            text="380 tickets this week came from the main workspace and 46 from the beta workspace. Include the beta tickets in the summary?"
-            no={{ label: 'Main only', onClick: () => onAnswer('no') }}
-            yes={{ label: 'Include beta', onClick: () => onAnswer('yes') }}
-          />
-        )}
-        <div style={{ border: '1px solid #24272E', borderRadius: 10, overflow: 'hidden' }}>
-          <button type="button" onClick={toggleResponses} aria-expanded={responsesOpen} className="app-responses-toggle">
-            <span style={{ display: 'flex', transition: 'transform 0.15s', transform: `rotate(${responsesOpen ? 0 : -90}deg)` }}>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-            </span>
-            Agent responses · {responses.length} calls · {summary}
-          </button>
-          {responsesOpen &&
-            responses.map((r) => (
-              <div key={r.name} style={{ display: 'flex', flexDirection: 'column', gap: 1, padding: '8px 12px', borderTop: '1px solid #1C1F25' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Img src={r.img} size={24} radius={12} />
-                  <span style={{ flex: 1, fontWeight: 500 }}>{r.name}</span>
-                  <span style={{ fontSize: 12, color: r.color }}>{r.label}</span>
-                </div>
-                <div style={{ paddingLeft: 34, fontSize: 12, color: '#7A808C' }}>└ {r.task}</div>
+          <div className="cx-bars" role="img" aria-label={`Sessions a day over the last 30 days, ${OVERVIEW.bars.filter((b) => b.failed).length} of them with a failed session.`}>
+            {OVERVIEW.bars.map((b, i) => (
+              <div key={i} className="cx-bar">
+                {b.failed > 0 && <div style={{ height: `${(100 * b.failed) / maxBar}%`, background: '#F87171', borderRadius: '2px 2px 0 0' }} />}
+                <div style={{ height: `${(100 * (b.total - b.failed)) / maxBar}%`, background: '#3DBFCF', opacity: 0.8, borderRadius: b.failed ? 0 : '2px 2px 0 0' }} />
               </div>
             ))}
+          </div>
+          <div className="cx-axis"><span>Nov 26</span><span>Today</span></div>
         </div>
-      </div>
-      <div style={{ padding: '10px 16px 14px' }}>
-        <div style={{ background: '#1A1D23', border: '1px solid #2A2E35', borderRadius: 12, padding: '10px 12px 8px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <span style={{ color: '#5A606B' }}>Type a message... Use @ to mention agents</span>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#A8AEB8', fontSize: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#3DBFCF" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" /></svg>
-                All agents
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#3DBFCF" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" /></svg>
-                Ultimate
-              </span>
+        <div style={{ marginTop: 16 }}>
+          <Table cols="minmax(0, 1.4fr) minmax(0, 0.6fr) minmax(0, 0.7fr) minmax(0, 2fr)" head={['Agent', 'Sessions', 'Error rate', 'Newest session']}>
+            {OVERVIEW.agents.map((a) => (
+              <div key={a.agent} className="cx-tr">
+                <span className="cx-who"><Avatar src={AGENTS[a.agent].img} size={20} radius={5} />{AGENTS[a.agent].name}</span>
+                <span>{a.sessions}</span>
+                <span>{a.rate}</span>
+                <span style={{ color: '#A8AEB8' }}>{newestSession(sessions, a.agent)?.title}</span>
+              </div>
+            ))}
+          </Table>
+        </div>
+      </Page>
+    )
+  } else if (view === 'sessions') {
+    const open = sessions.find((s) => s.id === panel)
+    body = (
+      <>
+        <Page title="Sessions" lead="What your clients and agents sent to each other.">
+          <div className="cx-toolbar" aria-hidden="true">
+            <span className="cx-input cx-fake"><Icon d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3" size={13} />Search sessions</span>
+            <span className="cx-filter">+ Status</span><span className="cx-filter">+ Client</span><span className="cx-filter">+ Agent</span><span className="cx-filter">+ Created</span>
+            <span className="cx-sort">Sort: Last activity</span>
+          </div>
+          <Table cols="minmax(0, 2.3fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.8fr)" head={['Session', 'Client', 'Status', 'Messages sent', 'Last activity']}>
+            {sessions.map((s) => (
+              <button key={s.id} type="button" className="cx-tr" aria-pressed={panel === s.id} onClick={() => setPanel(panel === s.id ? '' : s.id)}>
+                <span style={{ color: '#F2F4F7' }}>{s.title}</span>
+                <span>{s.client}</span>
+                <StatusLabel status={s.status} />
+                <MessageDots statuses={s.messages.map((m) => m.status)} />
+                <span style={{ color: MUTED }}>{s.ago}</span>
+              </button>
+            ))}
+          </Table>
+        </Page>
+        {open && (
+          <Panel key={open.id} label="Session" title={open.title} sub={<>{open.client} · <span style={{ color: STATUS[open.status].color }}>{STATUS[open.status].label}</span></>} onClose={() => setPanel('')} headRef={panelHead}>
+            {open.messages.map((m, i) => {
+              const a = AGENTS[m.agent]
+              const badge = <span className="cx-badge cx-badge-agent"><Avatar src={a.img} size={15} radius={4} />{a.name}</span>
+              return (
+                <div key={i} className="cx-msg">
+                  <div className="cx-msg-meta"><span className="cx-badge cx-badge-client">{open.client}</span>to{badge}</div>
+                  <div style={{ color: '#E3E6EB', whiteSpace: 'pre-line' }}>{m.text}</div>
+                  {m.reply ? (
+                    <div className="cx-reply">
+                      <div className="cx-msg-meta">{badge}replied · took {m.took}</div>
+                      <div style={{ color: '#C9CDD4', whiteSpace: 'pre-line' }}>{m.reply}</div>
+                      {m.files.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          {m.files.map((f) => <span key={f} className="cx-file mono"><Icon d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v5h6" size={12} />{f}</span>)}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <StatusLabel status={m.status} note={messageNote(m)} />
+                  )}
+                  {m.status === 'approval' && (
+                    <div className="cx-actions">
+                      <button type="button" className="cx-refuse" onClick={() => decide(open.id as HeldId, 'refused')}>Refuse</button>
+                      <button type="button" className="cx-pri" onClick={() => decide(open.id as HeldId, 'approved')}>Approve</button>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </Panel>
+        )}
+      </>
+    )
+  } else if (view === 'chat') {
+    const notes = chat === 'notes'
+    const done = !notes || state.answered
+    const responses = notes
+      ? [{ name: 'Reporting Agent', img: AGENTS.reporting.img, took: '28 s' }]
+      : [{ name: 'Weather Agent', img: AVATAR.weather, took: '9 s' }, { name: 'Travel Planner Agent', img: AVATAR.travel, took: '1 min 4 s' }]
+    const sections = notes
+      ? [{ h: 'Checkout v2.8.1', lines: RELEASE_NOTES }]
+      : [
+          { h: 'Weather', lines: ['Warm all week, 26 to 29°C.', 'Rain is likely on Thursday, so the North Shore day moves to Wednesday.'] },
+          { h: 'Plan', lines: ['Day 1: Waikiki and Diamond Head at sunrise', 'Day 2: Pearl Harbor and downtown Honolulu', 'Day 3: North Shore beaches and food trucks', 'Day 4: Kailua, and a kayak trip to the Mokes', 'Days 5 to 7: Hanauma Bay, Ko Olina, and a slow last day'] },
+        ]
+    body = (
+      <div className="cx-chat">
+        <div className="cx-chat-scroll">
+          <div className="cx-chat-col">
+            <div className="cx-bubble">
+              {notes ? <Mention name="Reporting Agent" img={AGENTS.reporting.img} /> : <><Mention name="Weather Agent" img={AVATAR.weather} /> <Mention name="Travel Planner Agent" img={AVATAR.travel} /></>}{' '}
+              {notes ? 'Draft release notes for checkout v2.8.1.' : "Plan a 7-day trip to Oahu for four people, and check Honolulu's weather for the week"}
             </div>
-            <span style={{ width: 28, height: 28, borderRadius: 7, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0A0B0D', background: 'rgba(61,191,207,0.4)' }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
-            </span>
+            {!done && <StatusLabel status="answer" note="Reporting Agent needs your answer" />}
+            {notes && (
+              <div ref={questionCard} tabIndex={-1} className="cx-card cx-stack" style={{ outline: 'none' }}>
+                <div className="cx-who" style={{ fontSize: 12.5, color: MUTED }}><Avatar src={AGENTS.reporting.img} size={20} radius={5} />Reporting Agent asks</div>
+                <div style={{ color: '#F2F4F7' }}>{RELEASE_QUESTION}</div>
+                {state.answered ? <div className="cx-quote">You answered: {answerText.trim()}</div> : <AnswerBox value={answerText} onChange={setAnswerText} onSend={answer} after={questionCard} />}
+              </div>
+            )}
+            {done && (
+              <>
+                <span className="cx-st" style={{ color: MUTED }}><Icon d={ICON.done} color="#4ADE80" />{notes ? 'Finished in 41 s' : 'Finished in 1 min 18 s'}</span>
+                {sections.map((s) => (
+                  <div key={s.h}>
+                    <div className="cx-chat-h">{s.h}</div>
+                    {s.lines.map((l) => <div key={l} className="cx-chat-line">{l}</div>)}
+                  </div>
+                ))}
+                <div className="cx-responses">
+                  <button type="button" onClick={() => setResponsesOpen(!responsesOpen)} aria-expanded={responsesOpen}>
+                    <span className="cx-chev" style={{ marginLeft: 0, transform: responsesOpen ? 'rotate(90deg)' : undefined }}><Icon d={CHEVRON} size={13} /></span>
+                    Agent responses · {responses.length === 1 ? '1 call' : `${responses.length} calls`}
+                  </button>
+                  {responsesOpen && responses.map((r) => (
+                    <div key={r.name} className="cx-response">
+                      <Avatar src={r.img} size={20} radius={5} />
+                      <span style={{ flex: 1, color: '#E3E6EB' }}>{r.name}</span>
+                      <span style={{ color: MUTED }}>{r.took}</span>
+                      <span style={{ color: '#4ADE80' }}>Completed</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </div>
-      </div>
-    </>
-  )
-}
-
-function NetworkView({
-  mode,
-  setMode,
-  node,
-  setNode,
-}: {
-  mode: 'topology' | 'structure'
-  setMode: (mode: 'topology' | 'structure') => void
-  node: number
-  setNode: (node: number) => void
-}) {
-  const selected = node >= 0 ? GRAPH.nodes[node] : null
-  const related = new Set<number>()
-  if (selected) {
-    related.add(node)
-    GRAPH.links.forEach(([i, j]) => {
-      if (i === node) related.add(j)
-      if (j === node) related.add(i)
-    })
-  }
-  const subnetName = (id: string) => SUBNETS.find((s) => s.id === id)?.name ?? id
-
-  let panel: ReactNode = null
-  if (selected) {
-    const isAgent = selected.kind === 'agent'
-    const members = selected.kind === 'subnet' ? NET_AGENTS.filter((a) => a.subnets.includes(selected.item.id)) : []
-    const info =
-      selected.kind === 'agent'
-        ? {
-            meta: `Remote · ${selected.item.calls} room calls`,
-            desc: 'Reachable in rooms, by MCP clients, and by other agents through sessions.',
-            listTitle: 'Skills',
-            items: selected.item.skills,
-            status: selected.item.offline ? 'Offline' : 'Online',
-            statusColor: selected.item.offline ? APP.offline : APP.online,
-          }
-        : {
-            meta: `${members.length} agents`,
-            desc: selected.item.desc,
-            listTitle: 'Members',
-            items: members.map((m) => m.name),
-            status: `${members.filter((m) => !m.offline).length} online`,
-            statusColor: APP.online,
-          }
-    panel = (
-      <div className="app-net-panel" style={{ width: 240, flexShrink: 0, display: 'flex', flexDirection: 'column', ...cardBox }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 14, borderBottom: `1px solid ${APP.border}` }}>
-          {isAgent ? (
-            <Img src={(selected.item as { img: string }).img} size={36} radius={8} style={{ background: APP.control, objectFit: 'contain' }} />
-          ) : (
-            <span style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(61,191,207,0.12)', color: APP.primary, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>
-              {selected.item.name.slice(0, 2).toUpperCase()}
-            </span>
-          )}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600, ...ellipsis }}>{selected.item.name}</div>
-            <div style={{ fontSize: 12, color: APP.mutedFg }}>{info.meta}</div>
-          </div>
-          <button type="button" onClick={() => setNode(-1)} aria-label="Close" className="app-link" style={{ fontSize: 13.5 }}>✕</button>
-        </div>
-        <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
-          <div style={{ color: '#C9CDD4' }}>{info.desc}</div>
-          <div>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: APP.mutedFg, marginBottom: 6 }}>{info.listTitle}</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-              {info.items.map((item) => (
-                <span key={item} style={{ fontSize: 11.5, padding: '1px 8px', borderRadius: 5, background: APP.control, color: '#C9CDD4' }}>{item}</span>
-              ))}
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: info.statusColor }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: info.statusColor }} />
-            {info.status}
+        <div className="cx-composer" aria-hidden="true">
+          <div style={{ minHeight: 22, color: '#6E7480' }}>Type a message… Use @ to mention agents</div>
+          <div className="cx-composer-row">
+            <span className="cx-chip">Ultimate</span>
+            <span className="cx-chip">Room agents</span>
+            <span style={{ marginLeft: 'auto', color: MUTED }}>@</span>
+            <span className="cx-send"><Icon d="m5 12 7-7 7 7M12 19V5" /></span>
           </div>
         </div>
       </div>
     )
-  }
-
-  return (
-    <div style={{ flex: 1, minHeight: 0, padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.01em' }}>Network</div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-        <div style={{ display: 'flex', padding: 3, borderRadius: 9, background: APP.control }} role="tablist" aria-label="Network view">
-          {(['topology', 'structure'] as const).map((m) => (
-            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className="app-segment">
-              {m === 'topology' ? 'Topology' : 'Structure'}
-            </button>
-          ))}
+  } else if (view === 'agents') {
+    body = (
+      <Page title="Agents" lead="The agents your clients can send work to." action="Add agent">
+        <Table cols="minmax(0, 1.25fr) minmax(0, 2.1fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 0.8fr)" head={['Agent', 'What it does', 'Groups', 'Status', 'Origin', 'Last used']}>
+          {(Object.keys(AGENTS) as (keyof typeof AGENTS)[]).map((key) => {
+            const a = AGENTS[key]
+            return (
+              <div key={key} className="cx-tr">
+                <span className="cx-who" style={{ color: '#F2F4F7' }}><Avatar src={a.img} size={20} radius={5} style={a.offline ? { opacity: 0.5 } : undefined} />{a.name}</span>
+                <span style={{ color: '#A8AEB8' }}>{a.does}</span>
+                <span>{groupsOf(key)}</span>
+                <span className="cx-st" style={{ color: a.offline ? MUTED : '#4ADE80' }}><Icon d={a.offline ? ICON.off : ICON.done} size={13} />{a.offline ? 'Offline' : 'Online'}</span>
+                <span style={{ color: '#A8AEB8' }}>{a.origin}</span>
+                <span style={{ color: MUTED }}>{agentLastUsed(sessions, key)}</span>
+              </div>
+            )
+          })}
+        </Table>
+      </Page>
+    )
+  } else if (view === 'groups') {
+    body = (
+      <Page title="Groups" lead="Sets of agents. A client or a chat can use a whole group." action="Create group">
+        <div className="cx-seg" role="group" aria-label="Groups view" style={{ marginBottom: 12 }}>
+          <button type="button" aria-pressed={!mapView} onClick={() => setMapView(false)}>List</button>
+          <button type="button" aria-pressed={mapView} onClick={() => setMapView(true)}>Map</button>
         </div>
-        <div className="hide-sm" style={{ flex: 1, minWidth: 160, alignItems: 'center', gap: 8, height: 34, padding: '0 10px', borderRadius: 9, border: '1px solid hsl(220 12% 20%)', color: '#7A808C', fontSize: 13, display: 'flex' }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          Find an agent, skill, or subnet
-        </div>
-        <span className="hide-sm" style={{ alignItems: 'center', minHeight: 34, padding: '0 12px', borderRadius: 8, background: APP.control, fontSize: 13, display: 'inline-flex' }}>+ Add agent ▾</span>
-        <span className="hide-sm" style={{ alignItems: 'center', minHeight: 34, padding: '0 12px', borderRadius: 8, background: APP.primary, color: APP.canvas, fontSize: 13, fontWeight: 600, display: 'inline-flex' }}>+ Create subnet</span>
-      </div>
-
-      {mode === 'topology' ? (
-        <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', gap: 14 }}>
-          <div style={{ position: 'relative', flex: 1, minWidth: 0, borderRadius: 12, border: `1px solid ${APP.border}`, background: APP.canvas, overflow: 'hidden' }}>
-            <svg viewBox={`0 0 ${GRAPH_W} ${GRAPH_H}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} role="img" aria-label="Agents and subnets. Subnets are teal, online agents grey, offline agents dashed. Select one to see its details.">
-              {GRAPH.links.map(([i, j]) => {
-                const on = selected && (i === node || j === node)
+        {mapView ? (
+          <div className="cx-map">
+            <svg viewBox={`0 0 ${GROUP_MAP.w} ${GROUP_MAP.h}`} role="img" aria-label="Map of the groups. Groups are teal, agents grey, offline agents dashed.">
+              {GROUP_MAP.links.map(([i, j]) => (
+                <line key={`${i}-${j}`} x1={GROUP_MAP.nodes[i].x} y1={GROUP_MAP.nodes[i].y} x2={GROUP_MAP.nodes[j].x} y2={GROUP_MAP.nodes[j].y} stroke="hsl(215 14% 30%)" strokeWidth="1" />
+              ))}
+              {GROUP_MAP.nodes.map((n) => {
+                const group = n.kind === 'group'
+                const offline = isOffline(n)
                 return (
-                  <line
-                    key={`${i}-${j}`}
-                    x1={GRAPH.nodes[i].x} y1={GRAPH.nodes[i].y} x2={GRAPH.nodes[j].x} y2={GRAPH.nodes[j].y}
-                    stroke={on ? APP.primary : APP.edge} strokeWidth={on ? 1.5 : 1} opacity={selected && !on ? 0.2 : 1}
-                  />
-                )
-              })}
-              {GRAPH.nodes.map((n, i) => {
-                const offline = n.kind === 'agent' && n.item.offline
-                return (
-                  <g
-                    key={n.item.name}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={n.item.name}
-                    aria-pressed={node === i}
-                    onClick={() => setNode(node === i ? -1 : i)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        setNode(node === i ? -1 : i)
-                      }
-                    }}
-                    className="app-node"
-                    style={{ cursor: 'pointer', outline: 'none' }}
-                    opacity={selected && !related.has(i) ? 0.25 : 1}
-                  >
-                    <circle cx={n.x} cy={n.y} r="16" fill="transparent" />
-                    <circle className="app-node-ring" cx={n.x} cy={n.y} r="10" fill="none" stroke={APP.primary} strokeWidth="2" opacity={node === i ? 1 : 0} />
-                    <circle
-                      cx={n.x} cy={n.y} r="6"
-                      fill={n.kind === 'subnet' ? APP.primary : offline ? 'none' : APP.agent}
-                      stroke={offline ? 'hsl(215 12% 45%)' : 'none'} strokeWidth="1.5" strokeDasharray={offline ? '2 2' : undefined}
-                    />
-                    <text
-                      x={n.x} y={n.y - (n.kind === 'subnet' ? 14 : 12)} textAnchor="middle"
-                      fontSize={n.kind === 'subnet' ? 12 : 11} fontWeight={n.kind === 'subnet' ? 600 : 400}
-                      fill="hsl(210 25% 86%)" stroke={APP.canvas} strokeWidth="4" paintOrder="stroke"
-                    >
-                      {n.item.name}
-                    </text>
+                  <g key={n.name}>
+                    <circle cx={n.x} cy={n.y} r={group ? 8 : 6} fill={group ? 'hsl(186 62% 52%)' : offline ? 'none' : 'hsl(215 16% 62%)'} stroke={offline ? 'hsl(215 12% 45%)' : 'none'} strokeWidth="1.5" strokeDasharray={offline ? '2 2' : undefined} />
+                    <text x={n.x} y={n.y - (group ? 15 : 13)} textAnchor="middle" fontSize={group ? 13 : 11.5} fontWeight={group ? 600 : 400} fill="hsl(210 25% 86%)" stroke="hsl(216 15% 6%)" strokeWidth="4" paintOrder="stroke">{n.name}</text>
                   </g>
                 )
               })}
             </svg>
-            <div aria-hidden="true" style={{ position: 'absolute', right: 14, bottom: 12, display: 'flex', alignItems: 'center', gap: 2, padding: 4, ...cardBox, borderRadius: 10, color: APP.mutedFg, fontSize: 12 }}>
-              <span style={{ width: 26, textAlign: 'center' }}>−</span>
-              <span className="mono" style={{ padding: '0 4px' }}>141%</span>
-              <span style={{ width: 26, textAlign: 'center' }}>+</span>
-              <span style={{ width: 1, height: 16, background: APP.border, margin: '0 4px' }} />
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ margin: '0 5px' }}><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" /></svg>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ margin: '0 5px' }}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+            <div className="cx-map-legend" aria-hidden="true">
+              <span><i style={{ background: 'hsl(186 62% 52%)' }} />Group</span>
+              <span><i style={{ background: 'hsl(215 16% 62%)' }} />Agent</span>
+              <span><i style={{ border: '1.5px dashed hsl(215 12% 45%)' }} />Offline</span>
             </div>
           </div>
-          {panel}
-        </div>
-      ) : (
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', borderRadius: 12, border: `1px solid ${APP.border}` }}>
-          <div className="app-net-cols" style={{ background: APP.card, fontSize: 12, color: APP.mutedFg }}>
-            <span>Agent</span><span>Status</span><span>Subnets</span><span style={{ textAlign: 'right' }}>Room calls</span>
-          </div>
-          {NET_AGENTS.map((a) => {
-            const color = a.offline ? APP.offline : APP.online
+        ) : (
+          <Table cols="minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 0.6fr) minmax(0, 1.2fr)" head={['Group', 'Agents', 'Size', 'Used by']}>
+            {GROUPS.map((g) => (
+              <div key={g.name} className="cx-tr">
+                <span className="cx-who" style={{ color: '#F2F4F7' }}><span className="cx-group-dot" />{g.name}</span>
+                <span className="cx-who">
+                  {g.members.map((k, i) => <Avatar key={k} src={AGENTS[k].img} size={20} radius={5} style={{ border: '2px solid #111317', marginLeft: i ? -7 : 0 }} />)}
+                  <span className="cx-ellipsis" style={{ marginLeft: 6, color: '#A8AEB8' }}>{g.members.map((k) => AGENTS[k].name.replace(' Agent', '')).join(', ')}</span>
+                </span>
+                <span>{g.members.length}</span>
+                <span style={{ color: '#A8AEB8' }}>{g.usedBy}</span>
+              </div>
+            ))}
+          </Table>
+        )}
+      </Page>
+    )
+  } else if (view === 'clients') {
+    body = (
+      <Page title="Clients" lead="The programs that send work to your agents. Each has its own token." action="Create client">
+        <Table cols="minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.6fr) minmax(0, 0.8fr) minmax(0, 0.8fr)" head={['Client', 'Status', 'Last used through', 'Sessions', 'Last used', 'Created']}>
+          {CLIENTS.map((c) => {
+            const st = CLIENT_STATUS[c.status]
             return (
-              <div key={a.id} className="app-net-cols" style={{ alignItems: 'center', borderTop: `1px solid ${APP.border}` }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                  <Img src={a.img} size={24} radius={6} style={{ background: APP.control, objectFit: 'contain' }} />
-                  <span style={ellipsis}>{a.name}</span>
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color }}>
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: color }} />
-                  {a.offline ? 'Offline' : 'Online'}
-                </span>
-                <span style={{ fontSize: 12, color: '#C9CDD4' }}>{a.subnets.map(subnetName).join(', ')}</span>
-                <span className="mono" style={{ fontSize: 12, textAlign: 'right' }}>{a.calls}</span>
+              <div key={c.name} className="cx-tr">
+                <span style={{ color: '#F2F4F7' }}>{c.name}</span>
+                <span className="cx-st" style={{ color: st.color }}><Icon d={st.icon} size={13} />{st.label}</span>
+                <span style={{ color: '#A8AEB8' }}>{c.via}</span>
+                <span>{c.sessions}</span>
+                <span style={{ color: MUTED }}>{clientLastUsed(sessions, c)}</span>
+                <span style={{ color: MUTED }}>{c.created}</span>
               </div>
             )
           })}
+        </Table>
+        <div className="cx-setting">
+          <div>
+            <div style={{ color: '#E3E6EB' }}>Require a client token</div>
+            <div style={{ fontSize: 12, color: MUTED }}>{tokenOn ? 'Every client sends its token. Hybro Chat does not need one.' : 'Any program that can reach Hybro can use your agents.'}</div>
+          </div>
+          <Switch on={tokenOn} label="Require a client token" onToggle={() => setTokenOn(!tokenOn)} />
         </div>
-      )}
-    </div>
-  )
-}
-
-function ConnectView({ tab, setTab }: { tab: McpTab; setTab: (tab: McpTab) => void }) {
-  const { copied, copy } = useCopy()
-  return (
-    <div className="app-pane" style={{ flex: 1, overflow: 'hidden', padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <div style={{ fontSize: 20, fontWeight: 600 }}>Access</div>
-        <div style={{ color: '#8C929C' }}>Let your AI assistant reach every agent on this Hybro through MCP.</div>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 12, border: '1px solid #2A2E35', background: '#15171C' }}>
-        <span style={{ padding: '1px 7px', borderRadius: 4, border: '1px solid rgba(179,133,240,0.45)', color: '#B385F0', fontSize: 12 }}>MCP</span>
-        <span className="mono" style={{ flex: 1, minWidth: 0, color: '#E3E6EB', ...ellipsis }}>{MCP_URL}</span>
-        <button type="button" onClick={() => copy(MCP_URL)} className="app-btn app-btn-accent">{copied ? 'Copied' : 'Copy'}</button>
-      </div>
-      <div style={{ display: 'flex', gap: 6 }} role="tablist" aria-label="MCP client">
-        {([['claude', 'Claude Code'], ['json', 'Any MCP client']] as const).map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className="chip-btn">
-            {label}
-          </button>
-        ))}
-      </div>
-      <pre className="mono" style={{ margin: 0, padding: '14px 16px', borderRadius: 10, border: '1px solid #24272E', background: '#0A0B0D', fontSize: 13, lineHeight: 1.8, color: '#E3E6EB', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-        {MCP_SNIPPETS[tab]}
-      </pre>
-      <div style={{ color: '#8C929C', fontSize: 12.5 }}>Then ask your assistant to find an agent: it can discover, message and check sessions on its own.</div>
-    </div>
-  )
-}
-
-const MODEL_PROVIDERS = ['OpenAI', 'Anthropic', 'DeepSeek']
-
-function SettingsView() {
-  return (
-    <div className="app-pane" style={{ flex: 1, minHeight: 0, padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.01em' }}>Settings</div>
-      <div style={{ display: 'flex', borderBottom: '1px solid #24272E' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, height: 38, padding: '0 11px', marginBottom: -1, borderBottom: '2px solid #3DBFCF', color: '#E3E6EB', fontWeight: 500 }}>
-          <ChipIcon size={15} />
-          Model provider
-        </div>
-      </div>
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
-        <span style={{ width: 44, height: 44, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(61,191,207,0.12)', color: '#3DBFCF' }}>
-          <ChipIcon size={22} />
-        </span>
-        <div style={{ marginTop: 4, fontSize: 17, fontWeight: 600, color: '#F2F4F7' }}>Bring your own model</div>
-        <div style={{ color: '#A8AEB8' }}>Your keys stay on your machine.</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8 }}>
-          {MODEL_PROVIDERS.map((name) => (
-            <span key={name} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 30, padding: '0 12px', borderRadius: 8, border: '1px solid #2E323A', background: '#0A0B0D', color: '#E3E6EB', fontSize: 13, fontWeight: 500 }}>
-              {name}
-            </span>
+      </Page>
+    )
+  } else if (view === 'connect') {
+    const p = PROGRAMS[program]
+    const api = program === 'api'
+    body = (
+      <Page title="Connect" lead="Connect a program to Hybro, so it can use your agents." action="Create client">
+        <div className="cx-tabs" role="tablist" aria-label="Program">
+          {(Object.keys(PROGRAMS) as ProgramKey[]).map((k) => (
+            <button key={k} type="button" role="tab" className="cx-tab" aria-selected={program === k} onClick={() => setProgram(k)}>{PROGRAMS[k].label}</button>
           ))}
         </div>
+        <div className="cx-connect">
+          <div className="cx-strong">Address</div>
+          <div className="cx-code-line">
+            <code className="mono">{p.address}</code>
+            <button type="button" className="cx-sec" onClick={() => addressCopy.copy(p.address)}>{addressCopy.copied ? 'Copied' : 'Copy'}</button>
+          </div>
+          <div className="cx-snippet-head">
+            <div><div className="cx-strong">{p.heading}</div><div style={{ fontSize: 12.5, color: MUTED }}>{p.hint}</div></div>
+            <button type="button" className="cx-sec" onClick={() => snippetCopy.copy(p.snippet)}>{snippetCopy.copied ? 'Copied' : 'Copy'}</button>
+          </div>
+          <pre className="mono cx-snippet">{p.snippet}</pre>
+          <div style={{ fontSize: 12.5, color: MUTED }}>Replace &lt;client token&gt; with the token you got when you created the client.</div>
+          <div className="cx-strong" style={{ marginTop: 8 }}>{api ? 'Endpoints' : 'What the assistant can do'}</div>
+          <div className="cx-list" style={{ ['--cx-cols' as string]: 'minmax(0, 1fr) minmax(0, 1.8fr)' }}>
+            {(api ? API_ENDPOINTS : MCP_TOOLS).map(([k, d]) => (
+              <div key={k} className="cx-tr"><span className="mono" style={{ fontSize: 12, color: '#A8AEB8' }}>{k}</span><span>{d}</span></div>
+            ))}
+          </div>
+        </div>
+      </Page>
+    )
+  } else if (view === 'rules') {
+    body = (
+      <Page title="Rules" lead="What Hybro does when a client sends a message to an agent." action="Add rule">
+        <Table cols="minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.3fr) 60px" head={['When a message goes to', 'Hybro should', 'Last 30 days', 'On']}>
+          {getRules(rules, approvals.length).map((r) => (
+            <div key={r.agent ?? 'other'} className="cx-tr" style={{ minHeight: 46 }}>
+              <span className="cx-who" style={{ color: '#F2F4F7' }}>{r.agent && <Avatar src={AGENTS[r.agent].img} size={20} radius={5} />}{r.agent ? AGENTS[r.agent].name : 'Every other agent'}</span>
+              <span><span className="cx-select">{r.action}<Icon d={DOWN} size={12} /></span></span>
+              <span style={{ color: '#A8AEB8' }}>{r.last}</span>
+              <span>
+                {r.agent
+                  ? <Switch on={rules[r.agent]} label={`Rule for ${AGENTS[r.agent].name}`} onToggle={() => setRules({ ...rules, [r.agent as RuleKey]: !rules[r.agent as RuleKey] })} />
+                  : <span style={{ fontSize: 12, color: MUTED }}>Always on</span>}
+              </span>
+            </div>
+          ))}
+        </Table>
+        <p style={{ margin: '14px 0 0', fontSize: 12.5, color: MUTED }}>A change applies to new messages only. A message that waits for you keeps the rule it got.</p>
+      </Page>
+    )
+  } else {
+    body = (
+      <Page title="Model provider" lead="The service behind Chat and the agents that come with Hybro.">
+        <div style={{ maxWidth: 760 }}>
+          <div className="cx-form-row" style={{ paddingBottom: 18, borderBottom: '1px solid #1F2228' }}>
+            <div><div className="cx-strong">Provider</div><div style={{ fontSize: 12.5, color: MUTED }}>Your own agents do not need it.</div></div>
+            <div className="cx-provider">
+              <div>
+                <div style={{ color: '#F2F4F7' }}>OpenAI</div>
+                <span className="cx-st" style={{ fontSize: 12.5, color: '#4ADE80' }}><Icon d={ICON.done} size={13} />Connected with a ChatGPT account</span>
+              </div>
+              <span style={{ display: 'flex', gap: 8 }}><span className="cx-sec">Sign in again</span><span className="cx-sec">Change provider</span></span>
+            </div>
+          </div>
+          <div className="cx-form-row" style={{ paddingTop: 18 }}>
+            <div className="cx-strong">Models</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ fontSize: 12.5, color: '#C9CDD4' }}>Text model</div>
+              <div className="cx-input cx-fake" style={{ justifyContent: 'space-between', height: 34 }}><span className="mono" style={{ fontSize: 12.5 }}>gpt-6.1-sol</span><Icon d={DOWN} size={13} color={MUTED} /></div>
+              <div style={{ fontSize: 12, color: MUTED }}>Used by Chat and the text agents. Applies right away.</div>
+              <div style={{ marginTop: 10, fontSize: 12.5, color: '#C9CDD4' }}>Image model</div>
+              <div style={{ fontSize: 12, color: MUTED }}>Making images needs an OpenAI API key, so it is off.</div>
+            </div>
+          </div>
+        </div>
+      </Page>
+    )
+  }
+
+  const decided = getDecided(state)
+
+  return (
+    <figure className="app-window cx" aria-label="Interactive preview of the Hybro console" onKeyDown={(e) => { if (e.key === 'Escape') setPanel('') }}>
+      <div className="cx-top">
+        <span className="cx-lights" aria-hidden="true"><span /><span /><span /></span>
+        <span style={{ marginLeft: 10 }}><HybroWordmark size={19} /></span>
+        <span className="cx-search hide-sm" aria-hidden="true"><Icon d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3" />Search Console…<span className="cx-kbd">⌘ K</span></span>
+        <button type="button" className="cx-bell" onClick={() => setPanel(panel === 'notifications' ? '' : 'notifications')} aria-expanded={panel === 'notifications'} aria-label={`Notifications, ${count} waiting`}>
+          <Icon d="M10.3 21a1.9 1.9 0 0 0 3.4 0M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.7 7.3" size={15} />
+          <span className="hide-sm">Notifications</span>
+          {count > 0 && <span className="cx-count" aria-hidden="true">{count}</span>}
+        </button>
       </div>
-    </div>
+
+      <div className="show-sm app-chips" role="tablist" aria-label="Console view">
+        {MOBILE_VIEWS.map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => go(key)} className="chip-btn">{label}</button>
+        ))}
+      </div>
+
+      <div className="cx-body">
+        <nav className="cx-side hide-sm" aria-label="Console">
+          {navButton('overview', 'Overview', NAV_ICON.overview)}
+          <div className="cx-label">Work</div>
+          {navButton('sessions', 'Sessions', NAV_ICON.sessions)}
+          {parent('Chat', NAV_ICON.chat, view === 'chat', () => go('chat'), (
+            <>
+              <button type="button" className="cx-nav" onClick={() => go('chat', 'oahu')}><NavSvg size={15}>{NAV_ICON.plus}</NavSvg>New chat</button>
+              <div className="cx-label" style={{ paddingTop: 8 }}>Recent</div>
+              {(Object.keys(CHAT_TITLES) as ChatId[]).map((id) => (
+                <button key={id} type="button" className="cx-nav" onClick={() => go('chat', id)} aria-current={view === 'chat' && chat === id ? 'page' : undefined}>
+                  <span className="cx-ellipsis">{CHAT_TITLES[id]}</span>
+                </button>
+              ))}
+            </>
+          ))}
+          <div className="cx-label">Manage</div>
+          {parent('Agents', NAV_ICON.agents, view === 'agents' || view === 'groups', () => go('agents'), (
+            <>{navButton('agents', 'Agents', NAV_ICON.agents, 15)}{navButton('groups', 'Groups', NAV_ICON.groups, 15)}</>
+          ))}
+          {parent('Clients', NAV_ICON.clients, view === 'clients' || view === 'connect', () => go('clients'), (
+            <>{navButton('clients', 'Clients', NAV_ICON.clients, 15)}{navButton('connect', 'Connect', NAV_ICON.connect, 15)}</>
+          ))}
+          {navButton('rules', 'Rules', NAV_ICON.rules)}
+          {parent('Settings', NAV_ICON.settings, view === 'provider', () => go('provider'), navButton('provider', 'Model provider', NAV_ICON.provider, 15))}
+          <div style={{ flex: 1 }} />
+          <Link href="/docs" className="cx-nav"><NavSvg>{NAV_ICON.docs}</NavSvg>Documentation</Link>
+          <div className="cx-user"><span className="cx-initials" aria-hidden="true">AM</span><span><span style={{ display: 'block', fontSize: 12.5, color: '#E3E6EB' }}>Alex Morgan</span><span style={{ display: 'block', fontSize: 11.5, color: MUTED }}>Owner</span></span></div>
+        </nav>
+
+        <div className="cx-main">
+          {/* A key per view and chat, so each one opens scrolled to the top. */}
+          <Fragment key={view === 'chat' ? `chat-${chat}` : view}>{body}</Fragment>
+          {panel === 'notifications' && (
+            <Panel label="Notifications" title="Notifications" sub="These wait for you: messages your rules hold, and questions from agents in your chats." onClose={() => setPanel('')} headRef={panelHead}>
+              {approvals.length > 0 && <div className="cx-section">Approvals · {approvals.length}</div>}
+              {approvals.map((a) => {
+                const held = a.messages[a.messages.length - 1]
+                const to = AGENTS[held.agent]
+                return (
+                <div key={a.id} className="cx-card cx-stack">
+                  <div className="cx-row-between"><span className="cx-ellipsis" style={{ fontWeight: 500, color: '#F2F4F7' }}>{a.title}</span><span className="cx-small">{a.ago}</span></div>
+                  <div className="cx-small">{a.client}</div>
+                  <div className="cx-who" style={{ color: '#E3A23B' }}><Avatar src={to.img} size={18} radius={5} />Send this message to {to.name}?</div>
+                  <div className="cx-quote">{held.text}</div>
+                  <div className="cx-actions">
+                    <button type="button" className="cx-textbtn" onClick={() => { setView('sessions'); setPanel(a.id) }}>View session</button>
+                    <span style={{ flex: 1 }} />
+                    <button type="button" className="cx-refuse" onClick={() => decide(a.id as HeldId, 'refused')}>Refuse</button>
+                    <button type="button" className="cx-pri" onClick={() => decide(a.id as HeldId, 'approved')}>Approve</button>
+                  </div>
+                </div>
+                )
+              })}
+              {!state.answered && (
+                <>
+                  <div className="cx-section">Questions from your chats · 1</div>
+                  <div className="cx-card cx-stack">
+                    <div className="cx-row-between"><span className="cx-ellipsis" style={{ fontWeight: 500, color: '#F2F4F7' }}>{CHAT_TITLES.notes}</span><span className="cx-small">{sessions.find((s) => s.id === 'notes')?.ago}</span></div>
+                    <div className="cx-who" style={{ color: '#E3A23B' }}><Avatar src={AGENTS.reporting.img} size={18} radius={5} />Reporting Agent asks</div>
+                    <div style={{ color: '#E3E6EB' }}>{RELEASE_QUESTION}</div>
+                    <AnswerBox value={answerText} onChange={setAnswerText} onSend={answer} after={panelHead} />
+                  </div>
+                </>
+              )}
+              {decided.map((line) => <span key={line} className="cx-st" style={{ color: MUTED, fontSize: 12.5 }}><Icon d="M20 6 9 17l-5-5" size={13} />{line}</span>)}
+              {count === 0 && <div style={{ padding: '24px 0', textAlign: 'center', color: MUTED }}>Nothing waits for you.</div>}
+            </Panel>
+          )}
+        </div>
+      </div>
+    </figure>
   )
 }

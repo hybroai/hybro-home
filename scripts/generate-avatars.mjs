@@ -25,6 +25,18 @@ const SEEDS = {
   sales: "Sales Agent",
   legal: "Legal Agent",
   data: "Data Agent",
+  // The console agents in the app preview. Their seeds are the fixed agent IDs
+  // the console design uses, so the faces match the design.
+  build: "36f151aa74551220f4855b881fea7a62",
+  test: "cb8c084f0ef216cfb3bfe5ffe22f7800",
+  security: "025f0d25b8e255bd3f98454f903ae16d",
+  deploy: "240e86b9788486ad738c4ce927df59ab",
+  coding: "d44c3bf401ecbc75fff6c910df9ccee6",
+  reporting: "bf0983d0365cba1cc73c0d5978f5e119",
+  billing: "6489dd0f1aa8d0a1b0cbb587be900b9a",
+  diagnostics: "ee37df5da1c4410383757a81ffd8e6ea",
+  echo: "fa252f5abe8ed6938df973c58482534e",
+  docs: "194fe5ebebe1f31495b6fb3bfa1fbf0c",
 };
 
 const OUTPUT_DIR = join(import.meta.dirname, "..", "public", "avatars");

@@ -14,6 +14,7 @@ const MENTION_COLOR: Record<string, string> = {
   'Research Agent': '215 30% 76%',
   'Story Agent': '340 28% 77%',
   'Image Generator Agent': '25 35% 75%',
+  'Reporting Agent': '215 30% 76%',
 }
 
 export function Mention({ name, img }: { name: string; img: string }) {
