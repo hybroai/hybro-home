@@ -29,7 +29,7 @@ hybro
 
 Both install the same script.
 
-`hybro` (or `hybro start`) pulls the image for its own version, starts the container, prints the address, and follows the logs; Ctrl-C stops Hybro. `hybro start -d` runs it in the background.
+`hybro` (or `hybro start`) pulls the image for its own version, starts the container, waits until it is ready, prints the address, and then shows only errors (`hybro logs -f` shows everything); Ctrl-C stops Hybro. `hybro start -d` runs it in the background; `hybro status` then prints the address once it is ready.
 
 ## Released install or source checkout
 
@@ -55,33 +55,47 @@ The first build takes several minutes; later starts reuse the image until you pa
 
 ## Open Hybro
 
-Open the address that `hybro` prints. One port serves everything:
+Until the owner account exists, `hybro` and `hybro status` also print a setup link, `http://localhost:3000/setup#<code>`. Open it and create the owner account: name, email, and password. The code works once and stops after 24 hours or when a newer link is printed; `hybro status` prints a new one. Opening the address without the link asks you to paste it.
+
+Hybro has one account, and the app asks for its sign-in on every install. Without a browser, create it on the machine running Hybro:
+
+```bash
+hybro owner create --name "Ada" --email ada@example.com
+```
+
+The password is asked twice with echo off, or read from the first line of standard input; it is never a command-line option and needs 8 to 1,024 characters. A forgotten password is reset with `hybro owner reset-password`, which also signs out every browser. The menu at the bottom of the sidebar holds the profile, the password, the signed-in browsers, and sign out.
+
+One port serves everything:
 
 | Path | What |
 | --- | --- |
 | `/` | The Hybro app |
 | `/api/v1` | The backend API |
 | `/health` | Backend health check |
-| `/mcp` | The MCP server (Streamable HTTP, loopback listener only) |
+| `/mcp` | The MCP server (Streamable HTTP) |
 
-The app opens on **Overview** (`/`): Sessions, Chats, Agents, and MCP gateway tiles, recent sessions and chats, a mini network map, and the most-called agents. Until a model provider is set up, a banner links to **Settings**; see [Getting Started](/docs/hybro/agent-users/getting-started).
+The app opens on **Overview** (`/`): Chats, Inbox, Agents, and MCP gateway tiles, recent chats, the Inbox, a mini network map, and the most-called agents. Until a model provider is set up, a banner links to **Settings**; see [Getting Started](/docs/hybro/agent-users/getting-started).
 
 If the page does not load, check Hybro with `hybro status` and `hybro logs`.
 
 ## Run Hybro
 
 ```bash
-hybro                        # Start and follow the logs; Ctrl-C stops Hybro
+hybro                        # Start, then show only errors; Ctrl-C stops Hybro
 hybro start -d               # Start in the background
 hybro start --port 4000      # Another host port (default 3000; 3100 from a checkout)
-hybro status                 # Running or not, with the address
+hybro status                 # Running or not, the address, and the setup link until the account exists
 hybro logs -f                # Follow the logs; docker logs options pass through
+hybro doctor                 # Check a running Hybro and list its problems
+hybro owner create --name "Ada" --email ada@example.com   # Create the owner account
+hybro owner reset-password   # Set a new password and sign out every browser
+hybro client create --name my-script   # Create a client; its token is printed once
 hybro stop                   # Stop; data stays in the volume
 hybro upgrade                # Newest release, its image, and any 0.3 migration
 hybro version
 ```
 
-Start options are flags only; environment variables do not become a second configuration source. Configuration changes apply after `hybro stop` and `hybro`, except the model provider, which applies at once. From a checkout, `./scripts/hybro start --build` rebuilds `hybro:dev` and `--recreate` replaces a running container. Run `hybro help` for the full command reference.
+Start options are flags only; environment variables do not become a second configuration source. Configuration changes apply after `hybro stop` and `hybro`, except the model provider, which applies at once. Most of them also apply after **Save & restart** on the Settings page; see [Configuration](/docs/hybro/configuration#edit-configuration). From a checkout, `./scripts/hybro start --build` rebuilds `hybro:dev` and `--recreate` replaces a running container. Run `hybro help` for the full command reference.
 
 ## Run on a server
 
@@ -91,7 +105,9 @@ Start options are flags only; environment variables do not become a second confi
 hybro start -d --listen 0.0.0.0 --port 443
 ```
 
-A non-loopback listener requires sign-in (`backend.auth_mode` set to `clerk`, see [API access](/docs/hybro/agent-developers/api-keys)) and a `frontend.server_url`, or the explicit `--insecure-no-auth` for a trusted network. MCP is served only on a loopback listener, because it has no authentication.
+No other flag is needed. The app needs the owner's sign-in on every listener, and MCP and the Client API need a client token unless the owner turned that off; while it is off on such a listener, `hybro` and `hybro status` print a warning. MCP is served on every listener, under the same address rules as the API.
+
+Reached by a name, such as a domain or `nas.local`, Hybro needs that address in `frontend.server_url`, or requests on that name are refused with 421 `unknown_host`. Without HTTPS, the sign-in cookie, the password, and client tokens cross the network in the clear; for HTTPS, put a reverse proxy in front and set `backend.proxy_hops`. See [Addresses and reverse proxies](/docs/hybro/configuration#addresses-and-reverse-proxies).
 
 ## Bundled agents
 
@@ -111,11 +127,27 @@ hybro upgrade
 
 A checkout is updated with `git pull` and `./scripts/hybro start --build --recreate`.
 
+## Upgrade from 0.4 or 0.5.0
+
+Before you upgrade:
+
+- From 0.5.0, let running steps finish: a step that is past the 0.5.0 time limit of 10 minutes ends at the upgrade.
+- From 0.4.x, let your chats and sessions finish. Answer or reject what agents asked you, in your chats and in the **Inbox**, then wait until no chat or session is working or waiting for you. A chat that was not finished takes no new message in the browser afterwards, and a session request that was not finished shows as failed.
+- From 0.4.x, if Hybro is reached by a name, set `frontend.server_url` to that address first, or requests are refused with 421 `unknown_host`. Behind a reverse proxy, also set `backend.proxy_hops` and keep the `Host` header; see [Addresses and reverse proxies](/docs/hybro/configuration#addresses-and-reverse-proxies).
+- To keep a way back, or to keep the agents' answers in 0.4.x chats, run `hybro stop` and back up the `hybro-data` volume (and the database of `mongodb_url`, if you set it); on 0.4.x, also copy `~/.hybro/config.json`. This also applies on 0.5.0 with data from 0.4.x: the first start of 0.5.1 deletes those answers. See [Going back to 0.4.10](https://github.com/hybroai/hybro/blob/v0.5.1/README.md#going-back-to-0410).
+
+After `hybro upgrade` from 0.4.x, open the setup link that `hybro` prints and create the owner account. The account keeps the chats, sessions, and settings of the install. What changes:
+
+- Sessions move by themselves at the first start, and the first start of 0.5.1 deletes the old copy that 0.4.x used, so you cannot go back to 0.4.x with them; on an install where a Clerk user opened sessions with a client, none of those records is deleted. The sessions of an install that used Clerk sign-in are not copied, and neither are the questions agents asked in old sessions.
+- Sessions from before the upgrade belong to the client **No token**; a client that uses a token does not see them. An upgraded install starts with the client token requirement off; see [Clients and tokens](/docs/hybro/agent-developers/connect#clients-and-tokens).
+- In chats from 0.4.x, your messages and the final answers stay, but the agents' own answers behind them are deleted, and the model does not remember the earlier messages when you go on in an old chat.
+- The **Inbox** asks you only about steps that one of your [check rules](/docs/hybro/agent-users/rules) holds. An agent's own question goes to the client that sent the step.
+
 ## Upgrade from 0.3
 
-Hybro 0.3 ran a Docker Compose stack whose data lives in the `hybro_mongo_data` and `hybro_room_files` volumes (`hybro-dev_*` for a checkout). If you installed 0.3 with npm, run the 0.3 command `hybro upgrade` first; it installs the 0.4 script.
+Hybro 0.3 ran a Docker Compose stack whose data lives in the `hybro_mongo_data` and `hybro_room_files` volumes (`hybro-dev_*` for a checkout). If you installed 0.3 with npm, run the 0.3 command `hybro upgrade` first; it installs the 0.4 script. A 0.3 install from a release archive installs the new script with `curl -fsSL https://hybro.ai/install.sh | sh` instead.
 
-The first `hybro` on 0.4 finds the 0.3 data, starts nothing, and offers two choices:
+The first `hybro` after upgrading finds the 0.3 data, starts nothing, and offers two choices:
 
 ```bash
 hybro upgrade      # Copy the 0.3 data into the new volume
@@ -136,7 +168,7 @@ hybro cleanup-old
 2. Remove `admin_user_ids` from `config.json` if you set it, because 0.3 rejects unknown keys. 0.3 also requires a configured model provider.
 3. Reinstall 0.3.0 with `npm install -g @hybroai/cli@0.3.0`, or unpack the `hybro-0.3.0-<platform>.tar.gz` archive from the [0.3.0 release](https://github.com/hybroai/hybro/releases/tag/v0.3.0), then run `hybro start`.
 
-0.3 finds its data as it was at the migration. Rooms, sessions, and agents created in 0.4 are not carried back.
+0.3 finds its data as it was at the migration. Rooms, sessions, and agents created in 0.4 or later are not carried back.
 
 ## Uninstall
 

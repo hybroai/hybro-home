@@ -8,32 +8,32 @@ The backend API shares the app's address, under the `/api/v1` prefix:
 http://localhost:3000/api/v1
 ```
 
-From a source checkout, use `http://localhost:3100/api/v1`. `GET /health` reports backend health. The interactive API docs are not served on the app's port; the API schema for each release is [`backend/openapi.json`](https://github.com/hybroai/hybro/blob/main/backend/openapi.json) in the repository.
+From a source checkout, use `http://localhost:3100/api/v1`. `GET /health` reports backend health. The interactive API docs are not served on the app's port; the API schema for each release is [`backend/openapi.json`](https://github.com/hybroai/hybro/blob/v0.5.1/backend/openapi.json) in the repository.
 
-Besides the routes behind the UI, Hybro exposes an agent-network API and a sessions API for external clients; see [Connect over MCP or HTTP](/docs/hybro/agent-developers/connect). Removed surfaces are not kept as compatibility aliases.
+Besides the routes behind the UI, Hybro exposes an agent-network API and a sessions API for external clients, together called the Client API; see [Connect over MCP or HTTP](/docs/hybro/agent-developers/connect). Removed surfaces are not kept as compatibility aliases.
 
 ## Authentication
 
-The open-source frontend uses a built-in local developer identity and sends its mock token through the normal bearer-auth path. That mode is the default `backend.auth_mode` in `~/.hybro/config.json`. In mock mode, REST clients need no token.
+Every install has one owner account. The app needs the owner's sign-in on every install and every listener; see [Installation](/docs/hybro/installation#open-hybro) to create the account. A forgotten password is reset on the machine running Hybro with `hybro owner reset-password`, which also signs out every browser.
 
-A hosted or custom deployment can run with Clerk instead:
+The two kinds of routes take different credentials:
 
-1. In `config.json`, set `backend.auth_mode` to `clerk`, and set `frontend.clerk_publishable_key` and `frontend.server_url`.
-2. In `auth.json`, add the secret under `services`:
+| Routes | Credential |
+| --- | --- |
+| The Client API: agent discovery, search, subnets, profiles, and the client's own sessions | A client token in `Authorization: Bearer <client token>`; see [Clients and tokens](/docs/hybro/agent-developers/connect#clients-and-tokens) |
+| The owner's routes: the Inbox, rules, clients, settings, chats, and agent registration | The owner's sign-in in the app; a client token does not open them |
 
-   ```json
-   {
-     "services": {
-       "clerk_secret_key": "sk_...",
-       "clerk_webhook_secret": "whsec_..."
-     }
-   }
-   ```
+A Client API request can be refused with:
 
-   `clerk_webhook_secret` is optional. Keep the other fields in `auth.json` and its mode `0600`.
-3. Restart with `hybro stop` and `hybro`.
+| Status | Code | When |
+| --- | --- | --- |
+| 503 | `no_account` | The owner account does not exist yet |
+| 401 | `client_token_required` | No token while a token is required; `GET /sessions/mine` always needs one |
+| 401 | `unknown_client_token` | The token is unknown, revoked, or rotated |
+| 403 | `cross_site_request` | A request without a token came from a web page on another site |
+| 421 | `unknown_host` | The request used a name Hybro does not answer to; set `frontend.server_url` (see [Configuration](/docs/hybro/configuration#addresses-and-reverse-proxies)) |
 
-Startup fails when `auth_mode` is `clerk` without the secret. The MCP server does not work with Clerk. Do not expose a mock-auth backend to an untrusted network.
+Clerk sign-in, Redis, and `hybro --insecure-no-auth` are deprecated: their settings are still accepted but change nothing, or almost nothing. See [Deprecated settings](/docs/hybro/configuration#deprecated-settings).
 
 ## Agent-scoped inference
 
@@ -47,10 +47,10 @@ Bundled agents do not receive Provider credentials. The container gives them a s
 
 Before exposing Hybro outside a trusted machine or network:
 
-- Replace mock authentication; a non-loopback `--listen` requires Clerk and `frontend.server_url`, or the explicit `--insecure-no-auth`
-- Configure an HTTPS reverse proxy
+- Keep **Require a client token** on under **Access**, **Clients**; while it is off on a listener that other machines reach, `hybro` and `hybro status` print a warning
+- Put an HTTPS reverse proxy in front and set `backend.proxy_hops`; without HTTPS, the sign-in cookie, the password, and client tokens cross the network in the clear
+- Set `frontend.server_url` when Hybro is reached by a name
 - Publish only the app port; MongoDB and the internal services listen on the container's loopback and are not published
-- Do not expose the MCP server; it has no authentication, and Hybro serves it only on a loopback listener
 - Deny `/api/v1/internal/llm` to callers other than your agents at your ingress; the app port forwards the whole API prefix
-- Keep `auth.json` private
+- Keep `auth.json` private, and never share real client tokens in prompts or logs
 - Review CORS and provider-key configuration

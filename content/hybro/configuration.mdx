@@ -19,8 +19,8 @@ Hybro reads one JSON configuration for the backend, the frontend, and the bundle
 | `version` | Configuration format version; always `1` |
 | `provider` | Provider ID (`openai`, `deepseek`, `anthropic`) and authentication method (`api_key` or `oauth`); set from **Settings** |
 | `models` | Selected text model, and an image model when the connection supports one; set from **Settings** |
-| `backend` | Deployment overrides such as `log_level`, `auth_mode`, or local discovery settings |
-| `frontend` | Public frontend overrides such as `max_message_length` |
+| `backend` | Deployment overrides such as `log_level`, `proxy_hops`, or local discovery settings |
+| `frontend` | Public frontend overrides such as `server_url` or `max_message_length` |
 | `image_size` | Generated image size: `1024x1024`, `1536x1024`, `1024x1536`, or `auto` |
 
 Startup validates JSON syntax, known fields, types, ranges, and required combinations, and reports safe field-level errors. A missing model provider is allowed: Room Chat and the LLM-backed agents stay inactive and the app points to **Settings**. `backend` accepts deployment settings only; credentials belong in `auth.json`, and the provider and models are set from **Settings**.
@@ -29,7 +29,7 @@ Repository `.env` files are not read. The container's entrypoint gives each serv
 
 ## Model provider
 
-Set up the model provider in the app: **Settings**, **Model provider** (also under your name at the bottom of the sidebar).
+Set up the model provider in the app: **Settings** in the sidebar, **Model provider** (`/settings/model-provider`).
 
 | Provider | Authentication | Notes |
 | --- | --- | --- |
@@ -37,17 +37,17 @@ Set up the model provider in the app: **Settings**, **Model provider** (also und
 | Anthropic | API key | |
 | DeepSeek | API key | |
 
-**Check and save** verifies an API key with one small request before saving it to `auth.json`. The provider and models apply at once, without a restart; a new image size applies after `hybro stop` and `hybro`. See [Getting Started](/docs/hybro/agent-users/getting-started#2-set-up-a-model-provider) for the steps.
+**Check and save** verifies an API key with one small request before saving it to `auth.json`. The provider and models apply at once, without a restart; a new image size applies after a restart. See [Getting Started](/docs/hybro/agent-users/getting-started#2-set-up-a-model-provider) for the steps.
 
 ## Edit configuration
 
-Edit `~/.hybro/config.json`, then restart:
+Edit `~/.hybro/config.json` by hand, on the Settings page under **Configuration**, or through the owner-only Settings API (`/api/v1/settings`), then restart:
 
 ```json
 {
   "version": 1,
   "backend": { "log_level": "DEBUG" },
-  "frontend": { "max_message_length": 12000 }
+  "frontend": { "max_message_length": 8000 }
 }
 ```
 
@@ -55,7 +55,9 @@ Edit `~/.hybro/config.json`, then restart:
 hybro stop && hybro
 ```
 
-Settings other than the model provider are a startup snapshot. Edits from the Settings page use the same validation before saving; manual edits are validated at the next start. Startup generates missing internal tokens in `auth.json` without rotating existing ones.
+Settings other than the model provider are read at startup; `backend.log_level` saved from the Settings page applies at once. **Save & restart** on the Settings page restarts the services in place, and `hybro stop` and `hybro` always work. Edits from the Settings page use the same validation before saving; manual edits are validated at the next start. Startup generates missing internal tokens in `auth.json` without rotating existing ones.
+
+Whether MCP and the Client API require a client token is not a configuration field. The owner changes it under **Access**, **Clients**, without a restart; see [Clients and tokens](/docs/hybro/agent-developers/connect#clients-and-tokens).
 
 ## Model access for agents
 
@@ -67,37 +69,57 @@ Waits for the owner or for a remote agent:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `backend.approval_deadline_hours` | `null` (no deadline) | Hours before an unanswered supervisor question expires and fails its run. Must be greater than 0 when set |
-| `backend.orchestrator_call_wait_ceiling_hours` | `168` (seven days) | Hours an acknowledged remote agent task is polled with `tasks/get` before the call expires. Must be greater than 0 |
-| `backend.a2a_push_callback_base_url` | `""` (push disabled) | Base URL that remote agents can reach. Must be `https`; plain `http` is accepted only for loopback, `host.docker.internal`, or a private RFC 1918 address, because the per-call push token travels in a request header. When set, Hybro registers a push notification URL with agents whose card advertises push support, so late results arrive without waiting for the next poll. Polling stays the fallback |
+| `backend.approval_deadline_hours` | `168` (seven days) | Hours a question waits for its answer: a check rule's question in the **Inbox**, an agent's question to a client, or a question card in a chat. An expired question fails its step with `question_expired`, or fails its chat turn. Must be greater than 0; `null` means no limit |
+| `backend.orchestrator_call_wait_ceiling_hours` | `168` (seven days) | Hours an agent may work on a step, counted from the last message it was sent. A step still at work after them fails with `agent_task_unfinished`. A client can set a shorter limit with `time_limit_seconds`. Must be greater than 0 |
 
 ```json
 {
   "backend": {
     "approval_deadline_hours": 48,
-    "orchestrator_call_wait_ceiling_hours": 72.5,
-    "a2a_push_callback_base_url": "https://hybro.example.com"
+    "orchestrator_call_wait_ceiling_hours": 72.5
   }
 }
 ```
 
-A run waiting for an answer or a remote agent does not count that time against its mode's deadline, so it can wait as long as these limits allow. While it waits, it keeps the room's single active-run slot.
+A chat turn waiting for an answer or a remote agent does not count that time against its mode's deadline, so it can wait as long as these limits allow. While it waits, it keeps the room's single active-turn slot.
 
-Passthrough runs (session sends, no orchestrator model turns):
-
-| Field | Default | Meaning |
-| --- | --- | --- |
-| `backend.orchestrator_passthrough_deadline_seconds` | `300` | Active seconds a passthrough run may take; waiting for the owner or a remote agent does not count |
-| `backend.orchestrator_passthrough_max_transport_retries_per_call` | `2` | Transport retries for the single agent call |
-
-Sessions:
+Steps (`POST /sessions/messages`):
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `backend.session_run_start_grace_seconds` | `10` | Seconds after a send without any lifecycle event before the session reports `failed` with `run_not_started` |
+| `backend.orchestrator_passthrough_deadline_seconds` | `600` | Seconds an agent may take to name its task; then the step fails with `time_limit_exceeded`. Most agents name it at once; it matters for an agent that answers only when it is done |
 
-Other common fields include `backend.auth_mode` (`mock` or `clerk`), `backend.log_level`, `backend.log_format` (`auto`, `json`, or `logfmt`), and the `backend.local_agent_discovery_*` settings. In the image, local discovery is on by default and scans `host.docker.internal` ports 1024–65535 every 120 seconds, skipping the bundled agents' ports.
+Other common fields include `backend.log_level`, `backend.log_format` (`auto`, `json`, or `logfmt`), and the `backend.local_agent_discovery_*` settings. In the image, local discovery is on by default and scans `host.docker.internal` ports 9000–9999 (`local_agent_discovery_port_start` and `local_agent_discovery_port_end`) every 120 seconds, skipping the bundled agents' ports.
+
+## Addresses and reverse proxies
+
+Hybro refuses with 421 `unknown_host` a request whose `Host` is not one of its addresses, so a web page on a name pointed at this machine reaches nothing. `localhost`, `127.0.0.1`, `[::1]`, and any IP address are always trusted. A public install reached by a name, whether a domain, a LAN name such as `nas.local`, or a MagicDNS name, sets `frontend.server_url` to the address people open:
+
+```json
+{ "frontend": { "server_url": "https://hybro.example.com" } }
+```
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `backend.proxy_hops` | `0` (no proxy) | How many reverse proxies forward to Hybro, from 0 to 10. With a count, Hybro believes the forwarded scheme, host, and client address, so the sign-in cookie is marked secure. Anything that reaches Hybro's port directly can then forge those headers, so keep the default `127.0.0.1` listener with the proxy on the same machine. Applies after `hybro stop` and `hybro` |
+
+The proxy keeps the `Host` header (nginx replaces it by default). The [reverse proxy guide](https://github.com/hybroai/hybro/blob/v0.5.1/docs/reverse-proxy.md) has nginx and Caddy examples.
 
 ## Frontend fields
 
-`frontend` accepts only known public keys, including `api_base_url`, `server_url`, the `clerk_*` sign-in settings, `enable_waitlist`, `max_message_length` (default `10000`), and `inspection_timeout_ms` (default `300000`). Unknown keys are rejected. The MCP address is always `/mcp` on the app's origin.
+`frontend` accepts only known public keys, including `api_base_url`, `server_url` (the address a public install answers to), `max_message_length` (default `10000`), `inspection_timeout_ms` (default `300000`), and `analytics_measurement_id` (empty by default, which loads no analytics). Unknown keys are rejected. The MCP address is always `/mcp` on the app's origin.
+
+## Deprecated settings
+
+These deprecated settings, among others, are still accepted, so no configuration file fails to load, and are removed in a later release. The owner account is the only sign-in, and Hybro connects to no Redis. The [full list](https://github.com/hybroai/hybro/blob/v0.5.1/docs/configuration.md#deprecated-settings) is in the repository.
+
+| Field | Now |
+| --- | --- |
+| `backend.auth_mode` | Deprecated: turns no sign-in on or off. With `clerk`, the owner account takes an id from `backend.admin_user_ids` when it is created, and the Client API always requires a client token |
+| `clerk_secret_key`, `clerk_webhook_secret` (in `auth.json`) | Ignored; a Clerk token opens nothing |
+| `frontend.clerk_*`, `frontend.enable_waitlist` | Ignored |
+| `backend.redis_*`, `redis_url` (in `auth.json`) | Ignored |
+| `backend.a2a_push_callback_base_url` | Deprecated: Hybro reads each agent task to its end and registers no push notification. Its host is still one of the addresses Hybro answers to |
+| `backend.orchestrator_passthrough_max_transport_retries_per_call`, `backend.session_run_start_grace_seconds` | Deprecated: no effect, but still checked: each must be greater than 0 |
+
+`hybro --insecure-no-auth` is deprecated too: it prints a notice and changes nothing, because a public listener needs no flag. `frontend.server_url` is not deprecated.

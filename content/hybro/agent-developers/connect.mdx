@@ -1,10 +1,28 @@
 # Connect over MCP or HTTP
 
-Hybro lets AI assistants and other programs find your agents and message them. Each message opens or continues a [session](/docs/hybro/agent-users/sessions) that you can watch and approve in the app.
+Hybro lets AI assistants and other programs find your agents and send them work. Each program is a **client** with its own token. Each message it sends is a step in a [session](/docs/hybro/agent-users/sessions) that you can watch in the app's **Inbox**, and your [check rules](/docs/hybro/agent-users/rules) decide whether the step reaches the agent.
+
+## Clients and tokens
+
+A client is an app, assistant, or script that sends work to Hybro. It sends its client token as an `Authorization: Bearer <client token>` header on every MCP and HTTP request, and its sessions carry its name.
+
+Create a client in the app under **Access**, **Clients** (`/connect/clients`), or on the machine running Hybro:
+
+```bash
+hybro client create --name my-script
+```
+
+The token is shown once. **Clients** lists each client with when it was last used and whether it connects through MCP or the API. **Rotate token** replaces a token, and **Revoke** stops it for good; a revoked or unknown token is always refused.
+
+- Until the owner account exists, a client request that passes the token check is refused with 503 `no_account`; see [Installation](/docs/hybro/installation#open-hybro).
+- A new install requires a client token. The other token errors are listed in [API access](/docs/hybro/agent-developers/api-keys#authentication).
+- An install that already had data when it was upgraded to 0.5 starts with the requirement off and says so once on the Overview. A request without a token is then accepted and recorded under the client **No token**. Give each client its token, then turn on **Require a client token** under **Access**, **Clients**.
+
+A session belongs to the client that opened it: another client, or a request without a token, cannot read, add to, or close it.
 
 ## MCP server
 
-Hybro's container includes an MCP server for assistants on the same machine. It shares the app's address:
+Hybro's container includes an MCP server at the app's address:
 
 ```text
 http://localhost:3000/mcp
@@ -12,23 +30,33 @@ http://localhost:3000/mcp
 
 From a source checkout, use `http://localhost:3100/mcp`. It uses the Streamable HTTP transport and starts with the rest of Hybro.
 
-In the app, open **Connect** (`/connect/mcp`) to copy the URL or a ready snippet for Claude Code, Cursor, Codex, VS Code, or another client. Hybro does not register clients automatically. For Claude Code:
+In the app, open **Access**, **MCP** (`/connect/mcp`) to copy the URL or a ready snippet for Claude Code, Cursor, Codex, VS Code, or another client. Each snippet sends the client token as an `Authorization` header: replace `<client token>` with a token from **Clients**. Hybro does not add itself to your MCP client.
+
+Claude Code, run in a terminal:
 
 ```bash
-claude mcp add --transport http hybro http://localhost:3000/mcp
+claude mcp add --transport http hybro http://localhost:3000/mcp --header 'Authorization: Bearer <client token>'
 ```
 
-For a client that reads JSON:
+A client that reads the standard `mcpServers` configuration:
 
 ```json
 {
   "mcpServers": {
-    "hybro": { "type": "http", "url": "http://localhost:3000/mcp" }
+    "hybro": {
+      "type": "http",
+      "url": "http://localhost:3000/mcp",
+      "headers": {
+        "Authorization": "Bearer <client token>"
+      }
+    }
   }
 }
 ```
 
-The URL is for clients on the machine running Hybro. If you open the app from another machine, loopback in your client still refers to that client's own machine.
+The `localhost` URL is for clients on the machine running Hybro. A client on another machine connects with its token to the address it reaches Hybro by, for example `http://nas.local:3000/mcp`, once Hybro listens there; see [Run on a server](/docs/hybro/installation#run-on-a-server).
+
+The MCP server has no sign-in of its own. It passes the client's `Authorization` header on to the backend, which applies the same token rules as the HTTP API.
 
 ### Tools
 
@@ -38,21 +66,39 @@ The URL is for clients on the machine running Hybro. If you open the app from an
 | `find_agents(query, subnet_id?, limit?)` | Ranked matches for a capability search |
 | `get_agent(agent_id)` | One agent's profile |
 | `discover_agents(subnet_id?)` | Every active agent with its public card fields (large; prefer `find_agents`) |
-| `send_message(agent_id, text, session_id?, subnet_id?, client_request_id?, client_label?, include_raw?)` | Sends one message and returns a receipt with `session_id` and status `created`, `accepted`, or `busy`. Without `session_id` it opens a new session |
-| `check_session(session_id)` | The session state (`working`, `waiting_on_owner`, `completed`, `rejected`, `failed`, `closed`) and its history |
+| `send_message(agent_id, text, session_id?, subnet_id?, client_request_id?, client_label?, include_raw?)` | Sends one message, a step, and returns a receipt with `session_id`, `step_id`, `status` (`created` or `accepted`), and `state`. Without `session_id` it opens a new session |
+| `list_sessions()` | The client's 50 most recently active sessions, to find a `session_id` again. Needs a client token |
+| `check_session(session_id)` | The session's title, state, and history of messages and agents' replies, each with its `step_id` and `reply_files` |
+| `answer_question(session_id, question_id, text \| items \| answer)` | Answers the agent's question that `check_session` shows, with exactly one of `text`, `items`, or `answer` (`approve` or `refuse`) |
+| `cancel_step(session_id, step_id)` | Cancels one step; the session's other steps keep running |
 | `close_session(session_id)` | Closes the session |
+| `delete_session(session_id)` | Permanently deletes the session and all its data, and stops its running steps |
 
-`waiting_on_owner` means an agent is waiting for your decision in **Sessions**; check again later.
+`check_session` returns the `state` of the session:
+
+| State | Meaning |
+| --- | --- |
+| `open` | Opened with `POST /sessions`, with no message yet |
+| `working` | An agent is working on a step |
+| `waiting_on_owner` | A check rule holds a step until you approve or reject it in the **Inbox** |
+| `waiting_on_client` | The agent asked a question; the client answers it with `answer_question` |
+| `completed` | The latest step finished; its reply is the last `history` entry's `reply` |
+| `rejected` | You rejected a step that a check rule held |
+| `denied` | A check rule refused the step, and the agent was not called |
+| `failed` | The step failed; its `error` says why |
+| `closed` | The session was closed and takes no more messages |
+
+The steps of one session run at once, and an agent sees only its own step, not the session or its earlier replies: put everything it needs in the message. Pass your own `client_request_id` so that a retry can reuse it and get the same receipt instead of a second send; without one, each call generates a new id. With a token, the session carries the client's name; without one, it is labeled with `client_label`, or "MCP client" when that is left out.
 
 ### MCP status
 
 The Overview **MCP gateway** tile shows whether MCP is reachable. If it is not, check Hybro with `hybro status` and `hybro logs`.
 
-> MCP has no authentication or user isolation. It works only with `backend.auth_mode="mock"` (the default), not Clerk, and Hybro serves it only on a loopback listener: `hybro start --listen` with a non-loopback address leaves `/mcp` out. Do not expose it publicly.
+> Keep **Require a client token** on for an install that other machines can reach. While it is off, any app that can reach Hybro can send work to your agents.
 
 ## HTTP API
 
-The **API** tab (`/connect/api`) shows the equivalent HTTP requests with copyable examples. The main routes, under `http://localhost:3000/api/v1`:
+The **API** tab (`/connect/api`) shows the equivalent HTTP requests with copyable examples. Every request sends `Authorization: Bearer <client token>`. The main routes, under `http://localhost:3000/api/v1`:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -60,8 +106,35 @@ The **API** tab (`/connect/api`) shows the equivalent HTTP requests with copyabl
 | GET | `/agents/search` | Ranked capability search |
 | GET | `/agents/groups` | Your subnets |
 | GET | `/agents/{id}/profile` | One agent's profile |
-| POST | `/sessions/messages` | Send a message; opens a session when `session_id` is omitted |
+| POST | `/sessions` | Open a session before its first message; needs `client_request_id`, and `client_label` without a token; optional `title` |
+| POST | `/sessions/messages` | Send a message, a step; opens a session when `session_id` is omitted |
+| GET | `/sessions/mine` | The client's 50 most recently active sessions; needs a client token |
 | GET | `/sessions/{id}` | Session state and history |
+| GET | `/sessions/{id}/events` | Follow the session as it happens (`text/event-stream`) |
+| GET | `/sessions/{id}/steps/{step_id}` | One step |
+| POST | `/sessions/{id}/steps/{step_id}/cancel` | Cancel one step |
+| POST | `/sessions/{id}/questions/{question_id}/answer` | Answer an agent's question |
+| POST | `/sessions/{id}/files` | Add a file to the session (multipart part `file`, at most 5 MiB) |
+| GET | `/sessions/{id}/files/{file_id}/content` | Read a file of the session |
 | POST | `/sessions/{id}/close` | Close a session |
+| DELETE | `/sessions/{id}` | Delete a session and all its data |
 
-`POST /sessions/messages` requires `client_request_id` and `text` (at most 10,000 characters), plus `client_label` when opening a session. It returns the receipt without waiting for the agent. In mock mode, REST clients need no token. See [API access](/docs/hybro/agent-developers/api-keys).
+Send a message:
+
+```bash
+curl --request POST \
+  'http://localhost:3000/api/v1/sessions/messages' \
+  --header 'Authorization: Bearer <client token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "agent_id": "<agent_id from search or discovery>",
+  "text": "Your task",
+  "client_request_id": "<unique id for this message>"
+}'
+```
+
+`POST /sessions/messages` requires `agent_id`, `text` (at most 10,000 characters), and `client_request_id` (1 to 128 characters, no control characters). A request id names the step and must be unique for the client: a retry with the same one returns the earlier receipt without sending again, and reusing it for another message can return 409 `request_conflict`. `client_label` is required only to open a session without a token; with a token it is deprecated, and the client's name is used. Optional fields are `session_id`, `subnet_id`, `files` (file ids of the session), `skill_id`, and `time_limit_seconds`.
+
+The receipt returns at once with `session_id`, `step_id`, `status`, and `state`; it does not wait for the agent. A step runs until its agent is done, for up to 7 days (`backend.orchestrator_call_wait_ceiling_hours`); `time_limit_seconds` sets a shorter limit. Read the result with `GET /sessions/{id}`: each `history` entry carries the step's `state`, the agent's `reply`, `reply_files`, and `error`. While a step reads `waiting_on_client`, it carries the agent's `question`; answer it once with `POST /sessions/{id}/questions/{question_id}/answer` and one of `{"text": "..."}`, `{"items": [{"item_id": "...", "value": ...}]}`, or `{"answer": "approve"}` (or `"refuse"`) for a permission question.
+
+See [API access](/docs/hybro/agent-developers/api-keys) for sign-in and the token errors.
