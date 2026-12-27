@@ -59,12 +59,12 @@ Use the [A2A Python SDK](https://github.com/a2aproject/a2a-python) directly when
 
 ## Interactive agents
 
-Hybro understands A2A's `input-required` state. An agent that needs an answer mid-task can return a typed question, and Hybro renders it in the room composer, or in **Sessions** when a client opened the conversation, and sends the answer back to the same call. Agents without that metadata surface a message instead of a structured prompt.
+Hybro understands A2A's `input-required` state. An agent that needs an answer mid-task can return a typed question. In a chat, the owner answers it on a card. In a session that a client opened, the question goes to that client, which answers it once; see [Connect over MCP or HTTP](/docs/hybro/agent-developers/connect). Hybro sends the answer back to the same call. Agents without that metadata surface a message instead of a structured prompt.
 
 ## Verify and connect
 
 1. Confirm `/.well-known/agent-card.json` loads
 2. Test the server in Hybro's [integrated inspection flow](/docs/hybro/agent-developers/a2a-inspector)
-3. [Register it](/docs/hybro/agent-developers/agent-registration), or choose **Network > Add agent > Scan Local Agent** for a server running on the Docker host. Discovery also runs every 120 seconds, scanning `host.docker.internal` ports 1024–65535 and skipping the bundled agents' ports
+3. [Register it](/docs/hybro/agent-developers/agent-registration), or choose **Network > Add agent > Scan Local Agent** for a server running on the Docker host. Discovery also runs every 120 seconds, scanning `host.docker.internal` ports 9000–9999 by default and skipping the bundled agents' ports; see [Configuration](/docs/hybro/configuration#backend-fields)
 
 A Hybro container reaches the host through `host.docker.internal`. Docker Desktop forwards that to the host's loopback, but on Linux it is the bridge gateway, so an agent bound to `127.0.0.1` is unreachable. Bind it to the Docker bridge address that `host.docker.internal` resolves to, usually `--host 172.17.0.1` (or `host="172.17.0.1"` in `serve_agent()`), which containers can reach and the rest of the network cannot. Avoid `0.0.0.0` without a firewall rule for the port: the agent runs commands for anyone who can reach it.

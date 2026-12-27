@@ -1,0 +1,17 @@
+# Rules
+
+Check rules decide whether Hybro sends a new agent call. Open **Rules** in the sidebar (`/rules`).
+
+Each rule names one agent or **Any agent**, and answers:
+
+| Answer | Effect |
+| --- | --- |
+| **Allow** | Sends the call |
+| **Deny** | Refuses the call. In a chat, the model is told; for a client's session, the step ends `denied` |
+| **Ask** | Holds the call until you approve or reject it in the **Inbox** |
+
+Rules are read from the top. The first rule that is on and matches the agent decides, and a rule that is off is skipped. If no rule matches, the call is allowed, so with no rules every call is allowed.
+
+**Add rule** puts the new rule at the bottom of the list, turned on; move it up to check it earlier. Rules are checked when a step is sent to an agent, in chats and for the sessions that clients open alike. A rule you change later does not touch a step that was already sent.
+
+A held step shows **Needs you** in the [Inbox](/docs/hybro/agent-users/sessions). An unanswered question expires after `backend.approval_deadline_hours` (default 7 days) and fails its step.

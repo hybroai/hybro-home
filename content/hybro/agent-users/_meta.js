@@ -5,4 +5,5 @@ export default {
   'orchestration-modes': 'Orchestration Modes',
   agents: 'Network',
   sessions: 'Sessions',
+  rules: 'Rules',
 }

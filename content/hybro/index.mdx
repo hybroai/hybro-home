@@ -6,18 +6,19 @@
 
 | Capability | Description |
 | --- | --- |
-| **Overview** | Home dashboard with Sessions, Chats, Agents, and MCP gateway tiles, recent activity, a mini network map, and the most-called agents |
+| **Overview** | Home dashboard with Chats, Inbox, Agents, and MCP gateway tiles, recent activity, a mini network map, and the most-called agents |
 | **Multi-agent chats** | Persistent rooms with files, quoting, cancellation, and human-in-the-loop replies |
 | **Execution modes** | Fast direct execution or Ultimate supervisor orchestration |
 | **Network workspace** | Topology and structure views of registered remote agents, local agents discovered on the host, and saved subnets |
-| **Sessions** | External clients (MCP or REST) open sessions with your agents; you approve or reject agent questions in the app |
-| **MCP gateway** | Streamable HTTP MCP server at `/mcp` on the app's own address, with agent-network and session tools |
+| **Sessions** | External clients (MCP or REST) open sessions with your agents, each client with its own token; the **Inbox** lists them |
+| **Rules** | Check rules allow a call, deny it, or hold it until you approve it in the Inbox |
+| **MCP gateway** | Streamable HTTP MCP server at `/mcp` on the app's own address, with agent-network and session tools; clients send a client token |
 | **A2A registration** | Load, inspect, validate, and register an A2A Agent Card from one flow |
 | **Durable runtime** | MongoDB persistence, SSE delivery, and recovery after reloads |
 | **One container** | One image runs the UI, API, MCP gateway, an embedded MongoDB, and five bundled agents on one port |
 | **Browser setup** | Set up the model provider in **Settings**; no terminal wizard and no environment files |
 
-The open-source frontend uses a built-in local developer identity, so a local install does not require account setup. Hybro speaks A2A protocol 1.0 and still accepts agents and cards built for A2A 0.3.
+Every install has one owner account, created from the setup link that `hybro` prints. Hybro speaks A2A protocol 1.0 and still accepts agents and cards built for A2A 0.3.
 
 ## Quick start
 
@@ -30,11 +31,11 @@ hybro
 
 With npm instead: `npm install -g @hybroai/cli`. Both install the same `hybro` script.
 
-`hybro` pulls the image for its version, starts the container, prints the address, and follows the logs; Ctrl-C stops Hybro. Open [http://localhost:3000](http://localhost:3000). Everything is served from that one address:
+`hybro` pulls the image for its version, starts the container, prints the address, and then shows only errors; until the owner account exists, it also prints a setup link; Ctrl-C stops Hybro. Open the setup link and create the owner account. Everything is served from one address:
 
 - **Hybro app:** [http://localhost:3000](http://localhost:3000)
 - **API:** `http://localhost:3000/api/v1`
-- **MCP server:** `http://localhost:3000/mcp` (same-host clients only)
+- **MCP server:** `http://localhost:3000/mcp`, with a client token from **Access**, **Clients**
 
 Hybro starts without a model provider. Echo Agent and MCP work at once; a banner leads to **Settings**, **Model provider** to connect OpenAI, Anthropic, or DeepSeek for Room Chat and the LLM-backed agents.
 
@@ -57,6 +58,7 @@ See [Installation](/docs/hybro/installation) and [Configuration](/docs/hybro/con
 - [Fast and Ultimate modes](/docs/hybro/agent-users/orchestration-modes)
 - [Network](/docs/hybro/agent-users/agents)
 - [Sessions](/docs/hybro/agent-users/sessions)
+- [Rules](/docs/hybro/agent-users/rules)
 
 ### Connect an agent
 
