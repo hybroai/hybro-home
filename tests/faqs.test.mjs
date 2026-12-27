@@ -28,6 +28,14 @@ describe('HOME_FAQ', () => {
     assert.equal(HOME_FAQ[0].question, 'What is Hybro?')
     assert.match(HOME_FAQ[0].answer, /^Hybro is an open-source/)
   })
+
+  it('describes Hybro 0.5: an owner account and client tokens', () => {
+    assert.match(HOME_FAQ.map((f) => f.answer).join(' '), /owner account/)
+    const mcp = HOME_FAQ.find((f) => f.question === 'How does Hybro work with MCP?').answer
+    assert.match(mcp, /client token/)
+    // An agent's question goes to the client that sent the work, not to the owner.
+    assert.match(mcp, /go back to the client/)
+  })
 })
 
 describe('ADAPTER_FAQ', () => {

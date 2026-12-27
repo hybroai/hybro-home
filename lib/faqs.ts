@@ -15,12 +15,12 @@ export const HOME_FAQ: Faq[] = [
   {
     question: 'Is Hybro free and open source?',
     answer:
-      'Yes. Hybro is released under the Apache License 2.0, and the source is on GitHub at github.com/hybroai/hybro. You run it on your own machine, and a local install needs no account.',
+      'Yes. Hybro is released under the Apache License 2.0, and the source is on GitHub at github.com/hybroai/hybro. You run it on your own machine or server and need no account with us: you create one owner account on your own install.',
   },
   {
     question: 'What do I need to run Hybro?',
     answer:
-      'Docker on an amd64 or arm64 machine. Install the hybro command with the shell script or with npm, run hybro, open the address it prints, and set up a model provider in Settings. One container runs the app, the API, the MCP gateway, a database and sample agents.',
+      'Docker on an amd64 or arm64 machine. Install the hybro command with the shell script or with npm, run hybro, open the setup link it prints to create the owner account, then set up a model provider in Settings. One container runs the app, the API, the MCP gateway, a database and sample agents.',
   },
   {
     question: 'Which agents work with Hybro?',
@@ -35,7 +35,7 @@ export const HOME_FAQ: Faq[] = [
   {
     question: 'How does Hybro work with MCP?',
     answer:
-      'Hybro serves a Streamable HTTP MCP server at /mcp on its own address. An MCP client on the same machine, such as Claude Code or Cursor, can find your agents by capability and open a session with one. When an agent needs a person, you approve or reject the request in the Hybro app.',
+      'Hybro serves a Streamable HTTP MCP server at /mcp on its own address. An MCP client such as Claude Code or Cursor connects with a client token you create under Access, Clients in the Hybro app, finds your agents by capability and opens a session with one. Your rules can hold a message until you approve it, and questions from an agent go back to the client.',
   },
 ]
 
