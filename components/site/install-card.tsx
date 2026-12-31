@@ -1,6 +1,7 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { TabList } from './tab-list'
 import { useCopy } from './use-tick'
 
 export type InstallOption = {
@@ -17,47 +18,17 @@ export type InstallOption = {
 export function InstallCard({ id, options, large = false }: { id: string; options: InstallOption[]; large?: boolean }) {
   const [index, setIndex] = useState(0)
   const { copied, copy, reset } = useCopy()
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const current = options[index]
 
   const pick = (next: number) => {
     setIndex(next)
     reset()
   }
-  const onTabKey = (e: React.KeyboardEvent, i: number) => {
-    const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (!delta) return
-    e.preventDefault()
-    const next = (i + delta + options.length) % options.length
-    pick(next)
-    tabRefs.current[next]?.focus()
-  }
 
   return (
     <div className={`install-card${large ? ' install-card-lg' : ''}`}>
       <div className="install-card-bar">
-        <div className="install-seg" role="tablist" aria-label="Install method">
-          {options.map((option, i) => {
-            const on = i === index
-            return (
-              <button
-                key={option.key}
-                ref={(el) => { tabRefs.current[i] = el }}
-                type="button"
-                role="tab"
-                id={`${id}-tab-${option.key}`}
-                aria-selected={on}
-                aria-controls={`${id}-panel`}
-                tabIndex={on ? 0 : -1}
-                onClick={() => pick(i)}
-                onKeyDown={(e) => onTabKey(e, i)}
-                className="install-tab"
-              >
-                {option.label}
-              </button>
-            )
-          })}
-        </div>
+        <TabList id={id} label="Install method" tabs={options} index={index} onPick={pick} className="install-seg" tabClassName="install-tab" />
       </div>
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${current.key}`} className="install-card-body">
         <code className="mono">

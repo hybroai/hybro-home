@@ -1,12 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { type LogoName, FrameworkLogo, TextMark } from '../../../components/site/agent-mark'
+import { AdapterCli } from '../../../components/site/adapter-cli'
 import { AdapterInstall } from '../../../components/site/adapter-install'
+import { AdapterTerminal } from '../../../components/site/adapter-terminal'
 import { SiteFooter, SiteHeader } from '../../../components/site/chrome'
-import { HybroMark } from '../../../components/site/icons'
+import { GithubIcon, HybroMark } from '../../../components/site/icons'
 import { FaqSection } from '../../../components/site/faq'
 import { JsonLd } from '../../../components/site/json-ld'
-import { ADAPTERS, type Streaming } from '../../../lib/adapters'
+import { ADAPTER_GROUPS, type Adapter, type Streaming, adapterDocsPath } from '../../../lib/adapters'
 import { ADAPTER_FACTS, ADAPTER_FAQ } from '../../../lib/faqs'
 import { SITE_URL, absoluteUrl, breadcrumbJsonLd, faqJsonLd, organizationJsonLd, pageMetadata } from '../../../lib/seo'
 
@@ -65,12 +67,6 @@ const FLOW_AGENTS: { name: string; logo: LogoName }[] = [
   { name: 'n8n', logo: 'n8n' },
 ]
 
-const codeBlock = {
-  flex: 1, margin: '0 22px 22px', padding: '16px 18px', borderRadius: 10, background: '#0A0B0E', border: '1px solid var(--line)',
-  fontSize: 13, lineHeight: 1.9, overflow: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
-} as const
-
-const PROMPT = <span style={{ color: '#3DBFCF' }}>$ </span>
 const KW = ({ children }: { children: React.ReactNode }) => <span style={{ color: '#B385F0' }}>{children}</span>
 const STR = ({ children }: { children: React.ReactNode }) => <span style={{ color: '#A5D6A7' }}>{children}</span>
 
@@ -84,7 +80,7 @@ function AdapterFlow() {
     >
       <div className="flowgrid" aria-hidden="true">
         <div className="mono" style={{ gridColumn: 1, gridRow: 1, fontSize: 11, letterSpacing: '0.14em', color: 'var(--faint)' }}>YOUR AGENTS</div>
-        <div className="mono flow-mid" style={{ gridColumn: 3, gridRow: 1, fontSize: 11, letterSpacing: '0.14em', textAlign: 'center' }}>A2A ADAPTER</div>
+        <div className="mono flow-mid" style={{ gridColumn: 3, gridRow: 1, fontSize: 11, letterSpacing: '0.14em', textAlign: 'center', color: 'var(--purple)' }}>A2A ADAPTER</div>
         <div className="mono" style={{ gridColumn: -2, gridRow: 1, fontSize: 11, letterSpacing: '0.14em', color: 'var(--cyan)' }}>A2A AGENTS</div>
         <div className="flow-mid flow-gate" style={{ gridColumn: 3, gridRow: `2 / ${FLOW_AGENTS.length + 2}` }}>
           <div className="flow-gate-inner">
@@ -130,13 +126,28 @@ function FlowRow({ agent, row }: { agent: { name: string; logo: LogoName }; row:
 
 function CodeCard({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   return (
-    <div style={{ border: '1px solid var(--line-strong)', borderRadius: 14, overflow: 'hidden', background: 'var(--panel)', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ padding: '20px 22px 0' }}>
-        <h3 style={{ marginBottom: 6, fontSize: 20 }}>{title}</h3>
-        <p style={{ marginBottom: 16, fontSize: 15, color: 'var(--muted)' }}>{body}</p>
-      </div>
-      <pre className="mono" style={codeBlock}>{children}</pre>
+    <div className="home-card" style={{ padding: 22, display: 'flex', flexDirection: 'column' }}>
+      <h3 style={{ marginBottom: 6 }}>{title}</h3>
+      <p className="home-card-text" style={{ marginBottom: 16 }}>{body}</p>
+      {children}
     </div>
+  )
+}
+
+function AdapterRow({ adapter }: { adapter: Adapter }) {
+  const streaming = STREAMING[adapter.streaming]
+  return (
+    <Link href={adapterDocsPath(adapter.cls)} className="adapter-row">
+      <span aria-hidden="true" className="adapter-icon">
+        {'logo' in adapter ? <FrameworkLogo name={adapter.logo} size={19} /> : <TextMark mark={adapter.mark} color={adapter.markColor} size={12} />}
+      </span>
+      <span className="adapter-name">
+        <span>{adapter.name}</span>
+        <span className="mono">{adapter.cls}</span>
+      </span>
+      <span style={{ flexShrink: 0, fontSize: 12, color: streaming.color }}>{streaming.label}</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6E7480" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M9 6l6 6-6 6" /></svg>
+    </Link>
   )
 }
 
@@ -150,20 +161,20 @@ export default function A2AAdapterPage() {
         {/* Hero */}
         <section style={{ padding: '96px 0 88px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
           <div className="mono" style={{ display: 'inline-flex', gap: 10, padding: '0 20px', marginBottom: 26, fontSize: 11, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--muted)', borderLeft: '1px solid #2E323A', borderRight: '1px solid #2E323A' }}>
-            <span className="grad" style={{ fontWeight: 600 }}>a2a adapter</span>
+            <span className="home-h1-gradient" style={{ fontWeight: 600 }}>a2a adapter</span>
             <span>open source</span>
             <span>python</span>
           </div>
-          <h1 className="h1 h1-compact" style={{ marginBottom: 20, maxWidth: 860 }}>
-            Turn any agent into an <span className="grad">A2A agent</span>
+          <h1 className="home-h1" style={{ marginBottom: 20, maxWidth: 860 }}>
+            Turn any agent into an <span className="home-h1-gradient">A2A agent</span>
           </h1>
-          <p style={{ marginBottom: 40, fontSize: 20, color: 'var(--muted)', maxWidth: 640 }}>
+          <p style={{ marginBottom: 40, fontSize: 19, color: 'var(--muted)', maxWidth: 640 }}>
             Expose a coding agent with one command, or wrap your own framework in a few lines of Python. Then any A2A client, Hybro included, can find it and send it work.
           </p>
           <AdapterInstall />
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 14 }}>
-            <a href={ADAPTER_REPO} className="btn btn-primary">View on GitHub</a>
-            <a href={PYPI_URL} className="btn btn-accent">PyPI</a>
+            <a href={ADAPTER_REPO} className="btn btn-accent"><GithubIcon className="github-btn-icon" />View on GitHub</a>
+            <a href={PYPI_URL} className="btn btn-purple">PyPI</a>
           </div>
           <dl className="facts mono" aria-label="Key facts">
             {ADAPTER_FACTS.map(([label, value]) => (
@@ -178,8 +189,8 @@ export default function A2AAdapterPage() {
         {/* How it fits */}
         <section className="section" style={{ padding: '88px 0' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '16px 48px', marginBottom: 36 }}>
-            <h2 className="h2" style={{ lineHeight: 1.1, maxWidth: 520 }}>One small layer in front of your agent</h2>
-            <p style={{ maxWidth: 420, fontSize: 16, color: 'var(--muted)' }}>
+            <h2 className="home-h2" style={{ lineHeight: 1.1, maxWidth: 520 }}>One small layer in front of your agent</h2>
+            <p style={{ maxWidth: 420, fontSize: 16, color: 'var(--faint)' }}>
               Your agent keeps its own code. The adapter turns it into a standard A2A server that any client can call.
             </p>
           </div>
@@ -188,72 +199,69 @@ export default function A2AAdapterPage() {
 
         {/* Two ways */}
         <section className="section" style={{ padding: '88px 0' }}>
-          <h2 className="h2" style={{ marginBottom: 16, textAlign: 'center' }}>Two ways to get there</h2>
-          <p className="lead" style={{ margin: '0 auto 40px', maxWidth: 560, textAlign: 'center' }}>
+          <h2 className="home-h2" style={{ marginBottom: 16, textAlign: 'center' }}>Two ways to get there</h2>
+          <p className="home-sub" style={{ margin: '0 auto 40px', maxWidth: 560, textAlign: 'center' }}>
             Use the CLI for agents you already have installed. Use the Python SDK for your own code.
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: 20 }}>
-            <CodeCard title="CLI: expose an agent" body="Run it in the project folder the agent should work in.">
-              {PROMPT}a2a-adapter claude --port 9010{'\n'}
-              {PROMPT}a2a-adapter codex --port 9011{'\n'}
-              {PROMPT}a2a-adapter pi --port 9012{'\n'}
-              {PROMPT}a2a-adapter openclaw --port 9008{'\n'}
-              {PROMPT}a2a-adapter dsh --port 9013{'\n'}
-              {PROMPT}a2a-adapter antigravity --port 9014{'\n'}
-              {PROMPT}a2a-adapter omp --port 9015{'\n\n'}
-              <span style={{ color: 'var(--dim)' }}># native agent options go after --</span>{'\n'}
-              {PROMPT}a2a-adapter codex --port 9011 -- --sandbox workspace-write
+            <CodeCard title="CLI: expose an agent" body="Pick an agent, then run this in the project folder it should work in.">
+              <AdapterCli />
             </CodeCard>
             <CodeCard title="Python: wrap your own agent" body="Any async function or framework becomes an A2A server.">
-              <KW>from</KW> a2a_adapter <KW>import</KW> CallableAdapter, serve_agent{'\n\n'}
-              <KW>async def</KW> <span style={{ color: '#3DBFCF' }}>echo</span>(inputs):{'\n'}
-              {'    '}<KW>return</KW> <STR>f&quot;Echo: {'{'}inputs[&apos;message&apos;]{'}'}&quot;</STR>{'\n\n'}
-              adapter = CallableAdapter(func=echo, name=<STR>&quot;Echo&quot;</STR>){'\n'}
-              serve_agent(adapter, port=<span style={{ color: '#E3A23B' }}>9000</span>)
+              <pre className="mono code-block">
+                <KW>from</KW> a2a_adapter <KW>import</KW> CallableAdapter, serve_agent{'\n\n'}
+                <KW>async def</KW> <span style={{ color: '#3DBFCF' }}>echo</span>(inputs):{'\n'}
+                {'    '}<KW>return</KW> <STR>f&quot;Echo: {'{'}inputs[&apos;message&apos;]{'}'}&quot;</STR>{'\n\n'}
+                adapter = CallableAdapter(func=echo, name=<STR>&quot;Echo&quot;</STR>){'\n'}
+                serve_agent(adapter, port=<span style={{ color: '#E3A23B' }}>9000</span>)
+              </pre>
             </CodeCard>
           </div>
         </section>
 
+        {/* Terminal demo */}
+        <section className="section" style={{ padding: '88px 0' }}>
+          <h2 className="home-h2" style={{ marginBottom: 16, textAlign: 'center' }}>Watch it work</h2>
+          <p className="home-sub" style={{ margin: '0 auto 40px', maxWidth: 640, textAlign: 'center' }}>
+            One command turns your agent into an A2A agent that any client can call.
+          </p>
+          <AdapterTerminal />
+        </section>
+
         {/* Ready-made adapters */}
         <section className="section" style={{ padding: '88px 0' }}>
-          <h2 className="h2" style={{ marginBottom: 40, textAlign: 'center' }}>Ready-made adapters</h2>
-          <ul style={{ padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))', gap: 12 }}>
-            {ADAPTERS.map((adapter) => {
-              const streaming = STREAMING[adapter.streaming]
-              return (
-                <li key={adapter.cls} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 16, background: 'var(--panel)', display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span aria-hidden="true" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 10, border: '1px solid #2E323A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {'logo' in adapter ? <FrameworkLogo name={adapter.logo} size={22} /> : <TextMark mark={adapter.mark} color={adapter.markColor} size={12} />}
-                  </span>
-                  <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ fontWeight: 600 }}>{adapter.name}</span>
-                    <span className="mono" style={{ fontSize: 11, color: 'var(--faint)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{adapter.cls}</span>
-                    <span style={{ fontSize: 12, color: streaming.color }}>{streaming.label}</span>
-                  </div>
-                </li>
-              )
-            })}
-            <li style={{ display: 'flex' }}>
-              <a href={`${ADAPTER_REPO}/issues`} className="adapter-more">
-                <span aria-hidden="true" className="adapter-more-icon">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                </span>
-                <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                  <span style={{ fontWeight: 600 }}>More on the way</span>
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--faint)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>your framework next</span>
-                  <span style={{ fontSize: 12, color: 'var(--cyan)' }}>Request or contribute →</span>
-                </span>
-              </a>
-            </li>
-          </ul>
+          <h2 className="home-h2" style={{ marginBottom: 40, textAlign: 'center' }}>Ready-made adapters</h2>
+          <div className="adapter-groups">
+            {ADAPTER_GROUPS.map((group, i) => (
+              <div key={group.title} className="adapter-group">
+                <h3>{group.title}</h3>
+                <ul>
+                  {group.adapters.map((adapter) => <li key={adapter.cls}><AdapterRow adapter={adapter} /></li>)}
+                  {i === ADAPTER_GROUPS.length - 1 && (
+                    <li>
+                      <a href={`${ADAPTER_REPO}/issues`} className="adapter-row">
+                        <span aria-hidden="true" className="adapter-icon" style={{ borderStyle: 'dashed', color: 'var(--cyan)' }}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                        </span>
+                        <span className="adapter-name">
+                          <span>Yours not here?</span>
+                          <span style={{ fontSize: 12, color: 'var(--cyan)' }}>Request or contribute an adapter</span>
+                        </span>
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* What it handles */}
         <section className="section" style={{ padding: '88px 0' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 48, alignItems: 'start' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <h2 className="h2">You write the agent. The adapter speaks A2A.</h2>
-              <p className="lead">Built on the official A2A SDK, so your agent behaves like any other A2A server on the network.</p>
+              <h2 className="home-h2">You write the agent. The adapter speaks A2A.</h2>
+              <p className="home-sub">Built on the official A2A SDK, so your agent behaves like any other A2A server on the network.</p>
             </div>
             <ul style={{ padding: 0, listStyle: 'none', borderTop: '1px solid var(--line)' }}>
               {HANDLES.map((item) => (
@@ -267,17 +275,14 @@ export default function A2AAdapterPage() {
         </section>
 
         <div className="section" style={{ padding: '88px 0' }}>
-          <FaqSection items={ADAPTER_FAQ} headingClassName="h2" />
+          <FaqSection items={ADAPTER_FAQ} headingClassName="home-h2" />
         </div>
 
         {/* Next step */}
         <section className="section" style={{ padding: '96px 0', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
-          <h2 className="h2">Then bring it into <span className="grad">Hybro</span></h2>
-          <p className="lead" style={{ maxWidth: 560 }}>
-            Register your agent by its URL, and talk to it in a room, through MCP, or let other agents reach it.
-          </p>
+          <h2 className="home-h2">Then bring it into <span className="home-h1-gradient">Hybro</span></h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 14 }}>
-            <Link href="/#start" className="btn btn-primary">Get started with Hybro</Link>
+            <Link href="/#start" className="btn btn-accent">Get started with Hybro</Link>
             <Link href="/docs/a2a-adapter/quick-start" className="btn btn-outline">Adapter quick start</Link>
           </div>
         </section>
