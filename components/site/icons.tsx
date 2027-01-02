@@ -1,13 +1,12 @@
-// Framework and brand marks, copied from the Hybro app
-// (hybro/frontend/src/components/icons.tsx). The Hermes mark is a raster
-// image there too; here it is served from /logos/hermes.png.
+import { LogoMark } from '../logo'
 
-/** The Hybro app icon (cropped from public/favicon.svg). */
-export function HybroMark({ size = 26 }: { size?: number }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- small static raster mark
-    <img src="/logo-mark.png" alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: Math.round(size / 5) }} />
-  )
+// Framework and brand marks, copied from the Hybro app
+// (hybro/frontend/src/components/icons.tsx and logo.tsx). The Hermes mark is a
+// raster image there too; here it is served from /logos/hermes.png.
+
+/** The Hybro folded-ribbon H mark, sized by height in pixels. */
+export function HybroMark({ size = 20 }: { size?: number }) {
+  return <LogoMark size={size} />
 }
 
 /** The Hybro wordmark: HY and BRO in Space Grotesk, colored as in the Hybro app (dark theme). */

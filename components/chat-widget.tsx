@@ -10,6 +10,7 @@ import {
 } from "react";
 import { TextStreamChatTransport } from "ai";
 import { useChat } from "@ai-sdk/react";
+import { LogoMark } from "./logo";
 
 // Render markdown links and bold as React elements (no dangerouslySetInnerHTML)
 function renderInlineMarkdown(text: string): ReactNode[] {
@@ -127,8 +128,20 @@ export function ChatWidget() {
       {/* Header */}
       <div className="nextra-chat-header">
         <span style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: 600, fontSize: "0.875rem" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- small static raster mark */}
-          <img src="/logo-mark.png" alt="" width={20} height={20} style={{ borderRadius: 5 }} />
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 24,
+              height: 24,
+              borderRadius: 6,
+              background: "#0d0f12",
+              flexShrink: 0,
+            }}
+          >
+            <LogoMark size={13} hyColor="#39C1D0" broColor="#B375F0" />
+          </span>
           Ask the docs
         </span>
         <button

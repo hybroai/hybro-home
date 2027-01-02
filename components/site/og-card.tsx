@@ -29,12 +29,12 @@ export function ogCard({ eyebrow, title, subtitle }: Card) {
           background: 'radial-gradient(ellipse 70% 60% at 85% 0%, rgba(58,130,225,0.28), transparent 70%), #0a0b0d', color: '#e3e6eb',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- rendered by Satori, not the browser */}
-          <img src={mark} width={64} height={64} alt="" style={{ borderRadius: 13 }} />
+          <img src={mark} width={52} height={52} alt="" />
           <div style={{ display: 'flex', fontSize: 40 }}>
-            <span style={{ color: 'hsl(180 100% 60%)' }}>HY</span>
-            <span style={{ color: 'hsl(270 80% 70%)' }}>BRO</span>
+            <span style={{ color: '#39C1D0' }}>HY</span>
+            <span style={{ color: '#B375F0' }}>BRO</span>
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
