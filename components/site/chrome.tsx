@@ -39,7 +39,7 @@ export function SiteHeader({ current }: { current: Page }) {
     <div className="site-header">
       <header className="site-header-row">
         <Link href="/" aria-label="Hybro home" style={{ justifySelf: 'start', display: 'flex', alignItems: 'center', gap: 9, color: 'var(--text)' }}>
-          <HybroMark size={26} />
+          <HybroMark size={20} />
           <HybroWordmark size={20} />
           <span className="mono site-header-badge">Open source</span>
         </Link>

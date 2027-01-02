@@ -84,7 +84,7 @@ function AdapterFlow() {
         <div className="mono" style={{ gridColumn: -2, gridRow: 1, fontSize: 11, letterSpacing: '0.14em', color: 'var(--cyan)' }}>A2A AGENTS</div>
         <div className="flow-mid flow-gate" style={{ gridColumn: 3, gridRow: `2 / ${FLOW_AGENTS.length + 2}` }}>
           <div className="flow-gate-inner">
-            <HybroMark size={52} />
+            <HybroMark size={42} />
             <span style={{ fontSize: 17, fontWeight: 700 }}>A2A Adapter</span>
           </div>
         </div>

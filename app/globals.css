@@ -54,17 +54,19 @@ article :is(h1, h2, h3, h4, h5, h6) {
 }
 
 /* ── HYBRO logo colors (matches hybro-frontend) ── */
+:root {
+  --hybro-hy: hsl(192 85% 38%);
+  --hybro-bro: hsl(270 55% 50%);
+}
+.dark {
+  --hybro-hy: hsl(186 62% 52%);
+  --hybro-bro: hsl(270 80% 70%);
+}
 .hybro-logo-hy {
-  color: hsl(192 85% 38%);
+  color: var(--hybro-hy);
 }
 .hybro-logo-bro {
-  color: hsl(270 55% 50%);
-}
-.dark .hybro-logo-hy {
-  color: hsl(180 100% 60%);
-}
-.dark .hybro-logo-bro {
-  color: hsl(270 80% 70%);
+  color: var(--hybro-bro);
 }
 
 /* ── Chat Widget (uses Nextra theme variables) ── */

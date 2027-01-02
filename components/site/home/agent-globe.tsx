@@ -1,13 +1,14 @@
 'use client'
 
-import { type ReactNode, useRef } from 'react'
+import { type ReactNode, useId, useRef } from 'react'
+import { HYBRO_FLAP_PATH, HYBRO_STEM_PATH } from '../../logo'
 import { type LogoName, FrameworkLogo } from '../agent-mark'
 import { AVATAR } from '../avatars'
 import { Avatar } from '../chrome'
 import { useFrameLoop } from '../use-tick'
 
 // A quiet globe: grey dots on a slowly turning sphere, agent names floating
-// above their points on the front face, and the Hybro logo's two nested cubes
+// above their points on the front face, and the Hybro folded-ribbon H mark
 // breathing at the centre.
 
 type Mark = { avatar: string } | { logo: LogoName } | { tile: string } | null
@@ -42,12 +43,9 @@ const SPOTS = fibonacci(AGENTS.length, 0.84)
 
 const RADIUS = 42
 const TILT = 0.28
-const CUBE = 0.07
-const CORNERS: Vec[] = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]
-const EDGES = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]
 
 const dot = (x: number, y: number, r: number) => `M${(x - r).toFixed(2)},${y.toFixed(2)}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`
-const seg = (p: number[], q: number[]) => `M${p[0].toFixed(2)},${p[1].toFixed(2)}L${q[0].toFixed(2)},${q[1].toFixed(2)}`
+const markTransform = (s: number) => `translate(50 50) scale(${s.toFixed(4)}) translate(-60 -46)`
 
 type Frame = {
   back: string
@@ -55,10 +53,7 @@ type Frame = {
   front: string
   agentDots: string
   chips: { x: number; y: number; vis: number }[]
-  inner: string
-  outer: string
-  bridge: string
-  corners: string
+  scale: number
 }
 
 /** Everything that moves, at time `rt` in 60 ms ticks. */
@@ -88,32 +83,11 @@ function frame(rt: number): Frame {
     return { x, y, vis }
   })
 
-  // The logo's cubes at a fixed 3/4 view. The inner one grows to the outer
-  // size while the outer one shrinks to the inner size, then back.
+  // The Hybro mark breathes gently at the centre of the sphere.
   const f = (1 - Math.cos(rt * 0.035)) / 2
-  const place = ([x, y, z]: Vec, s: number) => {
-    const x1 = x * s * Math.cos(0.62) + z * s * Math.sin(0.62)
-    const z1 = -x * s * Math.sin(0.62) + z * s * Math.cos(0.62)
-    return [50 + RADIUS * x1, 50 - RADIUS * (y * s * Math.cos(0.42) - z1 * Math.sin(0.42))]
-  }
-  const sA = CUBE * (0.42 + 0.58 * f)
-  const sB = CUBE * (1 - 0.58 * f)
-  const small = CORNERS.map((c) => place(c, Math.min(sA, sB)))
-  const big = CORNERS.map((c) => place(c, Math.max(sA, sB)))
-  let inner = ''
-  let outer = ''
-  let bridge = ''
-  let corners = ''
-  for (const [i, j] of EDGES) {
-    inner += seg(small[i], small[j])
-    outer += seg(big[i], big[j])
-  }
-  CORNERS.forEach((_, i) => {
-    bridge += seg(small[i], big[i])
-    corners += dot(small[i][0], small[i][1], 0.42) + dot(big[i][0], big[i][1], 0.26)
-  })
+  const scale = 0.115 + 0.015 * f
 
-  return { back, mid, front, agentDots, chips, inner, outer, bridge, corners }
+  return { back, mid, front, agentDots, chips, scale }
 }
 
 const chipStyle = ({ x, y, vis }: Frame['chips'][number]) => ({
@@ -135,17 +109,20 @@ function ChipMark({ mark }: { mark: Mark }): ReactNode {
 }
 
 const INITIAL = frame(0)
-type PathKey = 'back' | 'mid' | 'front' | 'agentDots' | 'inner' | 'outer' | 'bridge' | 'corners'
+type PathKey = 'back' | 'mid' | 'front' | 'agentDots'
 
 export function AgentGlobe() {
+  const foldId = useId()
   const box = useRef<HTMLDivElement>(null)
   const paths = useRef<Partial<Record<PathKey, SVGPathElement | null>>>({})
+  const mark = useRef<SVGGElement>(null)
   const chips = useRef<(HTMLDivElement | null)[]>([])
 
   // Direct DOM updates on every display frame; React renders the first frame only.
   useFrameLoop(box, (rt) => {
     const next = frame(rt)
     for (const key of Object.keys(paths.current) as PathKey[]) paths.current[key]?.setAttribute('d', next[key])
+    mark.current?.setAttribute('transform', markTransform(next.scale))
     next.chips.forEach((chip, i) => {
       const el = chips.current[i]
       if (el) Object.assign(el.style, chipStyle(chip))
@@ -164,17 +141,29 @@ export function AgentGlobe() {
       <svg viewBox="0 0 100 100" aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
         <defs>
           <radialGradient id="globe-core-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#5E90D8" stopOpacity="0.18" />
+            <stop offset="0%" stopColor="#5E90D8" stopOpacity="0.22" />
             <stop offset="100%" stopColor="#5E90D8" stopOpacity="0" />
           </radialGradient>
+          <linearGradient id={foldId} x1="34" y1="68" x2="64" y2="57" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="black" stopOpacity={0.28} />
+            <stop offset="35%" stopColor="black" stopOpacity={0.14} />
+            <stop offset="72%" stopColor="black" stopOpacity={0.03} />
+            <stop offset="100%" stopColor="black" stopOpacity={0} />
+          </linearGradient>
         </defs>
         <path {...path('back')} fill="#8C929C" opacity="0.18" />
         <path {...path('mid')} fill="#A8AEB8" opacity="0.38" />
-        <circle cx="50" cy="50" r="8" fill="url(#globe-core-glow)" />
-        <path {...path('outer')} fill="none" stroke="#3DBFCF" strokeOpacity="0.45" strokeWidth="0.3" strokeLinecap="round" strokeLinejoin="round" />
-        <path {...path('bridge')} fill="none" stroke="#3DBFCF" strokeOpacity="0.35" strokeWidth="0.22" strokeLinecap="round" />
-        <path {...path('inner')} fill="none" stroke="#3DBFCF" strokeWidth="0.55" strokeLinecap="round" />
-        <path {...path('corners')} fill="#7AD6E1" opacity="0.85" />
+        <circle cx="50" cy="50" r="12" fill="url(#globe-core-glow)" />
+        <g ref={mark} transform={markTransform(INITIAL.scale)}>
+          <path d={HYBRO_FLAP_PATH} fill="#39C1D0" />
+          <path d={HYBRO_FLAP_PATH} fill={`url(#${foldId})`} />
+          <path d={HYBRO_STEM_PATH} fill="#39C1D0" />
+          <g transform="rotate(180 60 46)">
+            <path d={HYBRO_FLAP_PATH} fill="#B375F0" />
+            <path d={HYBRO_FLAP_PATH} fill={`url(#${foldId})`} />
+            <path d={HYBRO_STEM_PATH} fill="#B375F0" />
+          </g>
+        </g>
         <path {...path('front')} fill="#C9CDD4" opacity="0.72" />
         <path {...path('agentDots')} fill="#E3E6EB" opacity="0.85" />
       </svg>

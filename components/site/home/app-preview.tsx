@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Fragment, type ReactNode, type RefObject, useRef, useState } from 'react'
 import { AVATAR } from '../avatars'
 import { Avatar } from '../chrome'
-import { HybroWordmark } from '../icons'
+import { HybroMark, HybroWordmark } from '../icons'
 import { Mention } from '../mention'
 import { useCopy } from '../use-tick'
 import {
@@ -529,7 +529,10 @@ export function AppPreview() {
     <figure className="app-window cx" aria-label="Interactive preview of the Hybro console" onKeyDown={(e) => { if (e.key === 'Escape') setPanel('') }}>
       <div className="cx-top">
         <span className="cx-lights" aria-hidden="true"><span /><span /><span /></span>
-        <span style={{ marginLeft: 10 }}><HybroWordmark size={19} /></span>
+        <span style={{ marginLeft: 10, display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+          <HybroMark size={18} />
+          <HybroWordmark size={19} />
+        </span>
         <span className="cx-search hide-sm" aria-hidden="true"><Icon d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3" />Search Console…<span className="cx-kbd">⌘ K</span></span>
         <button type="button" className="cx-bell" onClick={() => setPanel(panel === 'notifications' ? '' : 'notifications')} aria-expanded={panel === 'notifications'} aria-label={`Notifications, ${count} waiting`}>
           <Icon d="M10.3 21a1.9 1.9 0 0 0 3.4 0M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.7 7.3" size={15} />

@@ -21,7 +21,7 @@ body:has(.site) {
   --amber: #e3a23b;
   --green: #4ade80;
   /* Hybro wordmark colors (dark theme of the Hybro app). */
-  --hybro-hy: hsl(180 100% 60%);
+  --hybro-hy: hsl(186 62% 52%);
   --hybro-bro: hsl(270 80% 70%);
 
   min-height: 100vh;
@@ -559,8 +559,8 @@ body:has(.site) {
   padding: 20px 14px;
   text-align: center;
 }
-.site .flow-gate-inner img {
-  box-shadow: 0 0 24px rgba(61, 191, 207, 0.3);
+.site .flow-gate-inner svg {
+  filter: drop-shadow(0 0 18px rgba(61, 191, 207, 0.32));
 }
 .site .flow-tile {
   position: relative;
